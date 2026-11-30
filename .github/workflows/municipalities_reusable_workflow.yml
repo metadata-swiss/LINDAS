@@ -89,6 +89,10 @@ jobs:
             raptor2-utils
           python -m pip install -r requirements.txt
       - name: Build municipalities N-Triples
+        env:
+          GEOMETRY_YEAR_AUTODETECT: ${{ vars.GEOMETRY_YEAR_AUTODETECT }}
+          CANTON_GEOMETRY_YEAR: ${{ vars.CANTON_GEOMETRY_YEAR }}
+          MUNICIPALITY_GEOMETRY_YEAR: ${{ vars.MUNICIPALITY_GEOMETRY_YEAR }}
         run: python -m municipalities2lindas.src.main build --download-dir . --output municipalities.nt
       - name: Validate N-Triples
         run: rapper -i ntriples -c municipalities.nt
@@ -96,7 +100,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: municipalities-${{ github.run_id }}
+          name: municipalities-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             municipalities.nt
             source_info.json
@@ -120,7 +124,7 @@ jobs:
       - name: Download build output
         uses: actions/download-artifact@v4
         with:
-          name: municipalities-${{ github.run_id }}
+          name: municipalities-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Diff generated graph against LINDAS
         id: diff
         run: >
@@ -141,7 +145,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: municipalities-diff-${{ github.run_id }}
+          name: municipalities-diff-${{ github.run_id }}-${{ github.run_attempt }}
           path: municipalities_diff.json
 
   publish:
@@ -159,11 +163,12 @@ jobs:
       - name: Download build output
         uses: actions/download-artifact@v4
         with:
-          name: municipalities-${{ github.run_id }}
+          name: municipalities-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Replace the LINDAS graph and verify the count
         env:
           GRAPHDB_USER: ${{ secrets.GRAPHDB_USER }}
           GRAPHDB_PASSWORD: ${{ secrets.GRAPHDB_PASSWORD }}
+        shell: bash
         run: |
           python -m municipalities2lindas.src.lindas municipalities.nt | tee published.txt
           grep '^PUBLISHED_TRIPLES=' published.txt >> "$GITHUB_ENV"

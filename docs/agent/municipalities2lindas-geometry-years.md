@@ -7,23 +7,30 @@ value or the `geo:hasGeometry` mapping. Quirk B7 in
 
 ## Meaning
 
-Each current or deprecated canton/municipality identity gets one
-`geo:hasGeometry` link into the boundary dataset on `geo.ld.admin.ch`, which
+Each canton identity and each current municipality identity gets one
+`geo:hasGeometry` link (deprecated municipalities get none) into the boundary
+dataset on `geo.ld.admin.ch`, which
 holds one geometry per boundary and year:
 
 - canton: `https://geo.ld.admin.ch/boundaries/canton/geometry-g1/{cantonId}:{year}`
 - municipality: `https://geo.ld.admin.ch/boundaries/municipality/geometry-g1/{municipalityId}:{year}`
 
 The years are plain config (defaults 2023 and 2026), not derived from the
-source data. The pipeline does not check that the target IRIs exist. A spot
+source data, unless `GEOMETRY_YEAR_AUTODETECT` is on (see below). Normally the
+pipeline does not check that the target IRIs exist; with the flag on it
+probes only two reference IRIs (canton Bern, city of Bern), not every emitted
+one. A spot
 check (2026-11) resolved canton 1 for 2023/2024 and municipality 261 for
 2025/2026; a year that does not exist returns 404. Not checked: every emitted
 id, in particular abolished municipalities against a recent year.
 
 ## When and who
 
-Nothing triggers a change and no workflow sets the variables, so the
-`config.py` defaults apply. The pipeline owners decide, with the consumers of
+The reusable workflow passes both years and the auto-detection flag from repo
+variables of the same name; unset variables keep the `config.py` defaults. The
+variables are repo-wide, so a change applies to TEST, INT and PROD at once.
+Nothing changes the year automatically unless the opt-in flag is on (see
+below). The pipeline owners decide, with the consumers of
 these IRIs. Change a year when:
 
 - `geo.ld.admin.ch` publishes a newer boundary set and the register should link
@@ -40,6 +47,51 @@ Rules:
 - Until step 2 the legacy pipeline is the PROD writer. Changing a year only in
   this port makes the two writers disagree.
 - Canton and municipality years are independent. Check both whenever one moves.
+
+## Auto-detection (opt-in)
+
+`GEOMETRY_YEAR_AUTODETECT` (default `false`) makes `build` choose the years
+itself. Implemented in `municipalities2lindas/src/geometry.py`, called from
+`main.py`. The reusable workflow passes it, and both years, from repo variables of the same name; unset variables keep the defaults.
+
+- Probe: HEAD requests on canton Bern (id 2) and the city of Bern (id 351) at
+  the geometry IRIs, from the current UTC year downward. The newest hit is the
+  year for that level. Canton and municipality are resolved independently.
+- Live year: the year suffix of the `hasGeometry` object of
+  `https://ld.admin.ch/canton/2` and `.../municipality/351` in `TARGET_GRAPH`,
+  read through `LINDAS_QUERY_URL`.
+- Floor: the probe stops at max(configured year, live year). The floor limits
+  the probe only.
+- Failure chain: if the probe fails or finds nothing, the live year wins, even
+  below the configured year, because an outage must never change the graph.
+  The configured year is used only when the live graph has no geometry link
+  for the reference entity (e.g. an empty graph on initial import). If the
+  live lookup fails (request error or unreadable result) and the probe finds
+  nothing, the build fails (`ERROR: cannot determine geometry year`) rather
+  than risk moving the graph back to an older configured year.
+- Logging: every level whose year does not come from the probe logs a
+  `::warning::`; a failed live-year lookup logs its own warning, even if the
+  probe then succeeds. Chosen years are logged as `::notice::` and written to
+  `source_info.json` under `geometry_years` (per level: year, source
+  `probe|live|configured`, configured, live). `live` is null when the live
+  year is unknown.
+- Validation: with the flag on, a `CANTON_GEOMETRY_YEAR` or
+  `MUNICIPALITY_GEOMETRY_YEAR` that is not exactly four digits fails the build
+  (`ERROR: invalid geometry year configuration`, exit 1). With the flag off the
+  variables are used unvalidated, as before.
+- Role of the configured years: defaults and pin with the flag off; probe
+  floor and last-resort fallback with it on.
+- Rollback: switch the flag off and set the year by hand.
+
+Not covered:
+
+- Districts: the mapper emits no district geometry links.
+- The 41 municipality ids 9xxx (BFS special areas such as lakes; an inference)
+  have no geometry in any year 2020-2026 and stay dangling links, as in the
+  live graph today.
+- A year change still rewrites every `geo:hasGeometry` triple, so the rules
+  above apply: TEST/INT first, review the diff, and the legacy pipeline stays
+  the PROD writer until step 2.
 
 ## History in the legacy pipeline
 

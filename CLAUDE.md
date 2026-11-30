@@ -18,13 +18,15 @@ Synchronizes public [i14y](https://www.i14y.admin.ch/) metadata (graph `https://
 ## Commands
 
 ```bash
-python -m pip install -r requirements.txt
+# Use a virtualenv outside the repo; `python` may not exist and system python3 has no deps.
+# Then run the commands below as `~/.venvs/lindas/bin/python -m ...`.
+python3 -m venv ~/.venvs/lindas && ~/.venvs/lindas/bin/pip install -r requirements.txt
 
 # Tests (unittest, no pytest; run from repo root). tests/ dirs have no __init__.py,
 # so `discover -t .` fails — name modules instead:
 python -m unittest dataset2lindas.tests.test_api dataset2lindas.tests.test_mapper dataset2lindas.tests.test_synchronizer
 python -m unittest concept2sharedDimension.tests.test_catalog_metadata concept2sharedDimension.tests.test_vocabulary_protection
-python -m unittest municipalities2lindas.tests.test_config municipalities2lindas.tests.test_source municipalities2lindas.tests.test_mapper municipalities2lindas.tests.test_serializer municipalities2lindas.tests.test_lindas municipalities2lindas.tests.test_diff municipalities2lindas.tests.test_checks municipalities2lindas.tests.test_schedule
+python -m unittest municipalities2lindas.tests.test_config municipalities2lindas.tests.test_source municipalities2lindas.tests.test_mapper municipalities2lindas.tests.test_serializer municipalities2lindas.tests.test_lindas municipalities2lindas.tests.test_diff municipalities2lindas.tests.test_checks municipalities2lindas.tests.test_schedule municipalities2lindas.tests.test_geometry municipalities2lindas.tests.test_geometry_build
 python -m unittest dataset2lindas.tests.test_synchronizer.<TestClass>.<test_name>   # single test
 
 # Generate a Turtle batch locally (uploads nothing; keep LINDAS_UPDATE_URL unset — with it set, a concept batch deletes changed concepts from LINDAS)
@@ -71,5 +73,5 @@ Key design points that span files:
 - Before creating a documentation file or adding to a `CLAUDE.md`, read `docs/agent/documentation-conventions.md`.
 - When working on the municipalities pipeline, read `docs/agent/municipalities2lindas-design.md`.
 - When switching the municipalities source to eCH-0071 v1.2.0, read `docs/agent/municipalities2lindas-ech0071-v1.2.0.md`.
-- When changing CANTON_GEOMETRY_YEAR or MUNICIPALITY_GEOMETRY_YEAR, read `docs/agent/municipalities2lindas-geometry-years.md`.
+- When changing CANTON_GEOMETRY_YEAR, MUNICIPALITY_GEOMETRY_YEAR or GEOMETRY_YEAR_AUTODETECT, read `docs/agent/municipalities2lindas-geometry-years.md`.
 - When changing how a package decides to write to LINDAS, or before running an exporter against a real endpoint, read `docs/agent/lindas-update-url.md`.

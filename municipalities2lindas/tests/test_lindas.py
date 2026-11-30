@@ -7,7 +7,7 @@ import requests
 import rdflib
 
 from municipalities2lindas.tests.helpers import make_test_config
-from municipalities2lindas.src.lindas import LindasClient, publish
+from municipalities2lindas.src.lindas import GeometryLookupError, LindasClient, publish
 
 GRAPH = "https://lindas.admin.ch/fso/register"
 
@@ -149,6 +149,94 @@ class PublishTest(unittest.TestCase):
             config = make_test_config(lindas_update_url="https://graphdb.example/statements")
             self.assertEqual(publish(config, nt, session=session, sleep=Mock()), 2)
             self.assertEqual(calls, ["put", "count"])
+
+
+CANTON = "https://ld.admin.ch/canton/2"
+
+
+def bindings_response(*values):
+    return response(
+        json_data={"results": {"bindings": [{"g": {"value": v}} for v in values]}}
+    )
+
+
+class FetchGeometryYearTests(unittest.TestCase):
+    def fetch(self, *values):
+        session = Mock()
+        session.post.return_value = bindings_response(*values)
+        year = LindasClient(make_test_config(), session).fetch_geometry_year(CANTON)
+        return year, session
+
+    def test_single_binding(self):
+        year, _ = self.fetch("https://geo.ld.admin.ch/boundaries/canton/geometry-g1/2:2026")
+        self.assertEqual(year, 2026)
+
+    def test_highest_year_wins(self):
+        year, _ = self.fetch(
+            "https://geo.ld.admin.ch/boundaries/canton/geometry-g1/2:2023",
+            "https://geo.ld.admin.ch/boundaries/canton/geometry-g1/2:2026",
+        )
+        self.assertEqual(year, 2026)
+
+    def test_no_bindings(self):
+        year, _ = self.fetch()
+        self.assertIsNone(year)
+
+    def test_unparseable_binding(self):
+        year, _ = self.fetch("https://geo.ld.admin.ch/boundaries/canton/geometry-g1/2")
+        self.assertIsNone(year)
+
+    def test_query_targets_graph_and_subject(self):
+        _, session = self.fetch()
+        kwargs = session.post.call_args.kwargs
+        query = kwargs["data"]["query"]
+        self.assertIn(f"GRAPH <{GRAPH}>", query)
+        self.assertIn(f"<{CANTON}>", query)
+        self.assertIn("http://www.opengis.net/ont/geosparql#hasGeometry", query)
+        self.assertEqual(kwargs["headers"]["Accept"], "application/sparql-results+json")
+
+    def test_http_error_propagates(self):
+        fake = response()
+        fake.raise_for_status.side_effect = requests.HTTPError("boom")
+        session = Mock()
+        session.post.return_value = fake
+        with self.assertRaises(requests.HTTPError):
+            LindasClient(make_test_config(), session).fetch_geometry_year(CANTON)
+
+    def fetch_json(self, body):
+        session = Mock()
+        session.post.return_value = response(json_data=body)
+        return LindasClient(make_test_config(), session).fetch_geometry_year(CANTON)
+
+    def test_empty_object_body(self):
+        with self.assertRaises(GeometryLookupError):
+            self.fetch_json({})
+
+    def test_results_without_bindings(self):
+        with self.assertRaises(GeometryLookupError):
+            self.fetch_json({"results": {}})
+
+    def test_non_dict_body(self):
+        with self.assertRaises(GeometryLookupError):
+            self.fetch_json([])
+
+    def test_no_bindings_means_no_live_year(self):
+        self.assertIsNone(self.fetch_json({"results": {"bindings": []}}))
+
+    def test_binding_without_g(self):
+        self.assertIsNone(self.fetch_json({"results": {"bindings": [{}]}}))
+
+    def test_non_json_body(self):
+        fake = response()
+        fake.json.side_effect = ValueError("no json")
+        session = Mock()
+        session.post.return_value = fake
+        with self.assertRaises(GeometryLookupError):
+            LindasClient(make_test_config(), session).fetch_geometry_year(CANTON)
+
+    def test_mixed_bindings_return_parsing_year(self):
+        year, _ = self.fetch("https://x/geometry-g1/2", "https://x/geometry-g1/2:2025")
+        self.assertEqual(year, 2025)
 
 
 if __name__ == "__main__":

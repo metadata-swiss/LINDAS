@@ -111,10 +111,11 @@ def _records(section: Optional[ET.Element]) -> List[Record]:
     for item in section:
         record: Record = {}
         for child in item:
-            if child.text is None or child.text == "":
+            text = (child.text or "").strip()
+            if not text:
                 logger.warning("Empty element <%s> in <%s> treated as missing", child.tag, item.tag)
                 continue
-            record[child.tag] = child.text
+            record[child.tag] = text
         records.append(record)
     return records
 

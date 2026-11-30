@@ -56,6 +56,16 @@ class MunicipalitiesConfigTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "MAX_REMOVED_RATIO"):
                     MunicipalitiesConfig.from_env()
 
+    def test_autodetect_defaults_to_false(self):
+        with patch.dict(os.environ, {}, clear=True):
+            config = MunicipalitiesConfig.from_env()
+        self.assertFalse(config.geometry_year_autodetect)
+
+    def test_autodetect_from_env(self):
+        with patch.dict(os.environ, {"GEOMETRY_YEAR_AUTODETECT": "true"}, clear=True):
+            config = MunicipalitiesConfig.from_env()
+        self.assertTrue(config.geometry_year_autodetect)
+
     def test_unknown_version_rejected(self):
         with patch.dict(os.environ, {"ECH0071_VERSION": "9"}, clear=True):
             with self.assertRaises(ValueError):

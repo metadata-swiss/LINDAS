@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Iterable, Set, Tuple, Union
+from typing import Iterable, Optional, Set, Tuple, Union
 
 from rdflib import XSD, Literal, Namespace, URIRef
 from rdflib.namespace import RDF
@@ -349,6 +349,11 @@ def _is_current(rec: Record, prefix: str) -> bool:
     return f"{prefix}AbolitionNumber" not in rec
 
 
+def _day(value: Optional[str]) -> Optional[str]:
+    """Drop an xs:date timezone suffix so equal days compare equal."""
+    return value[:10] if value else value
+
+
 def _max_mode29_abolition(recs: Iterable[Record], prefix: str, require_entry_mode: bool) -> dict:
     """Max abolition date per id over mode-29 versions (ISO dates compare as strings)."""
     last: dict = {}
@@ -359,7 +364,7 @@ def _max_mode29_abolition(recs: Iterable[Record], prefix: str, require_entry_mod
             and r.get(f"{prefix}AbolitionMode") == "29"
             and (not require_entry_mode or f"{prefix}EntryMode" in r)
         ):
-            date = r[f"{prefix}AbolitionDate"]
+            date = _day(r[f"{prefix}AbolitionDate"])
             if r[f"{prefix}Id"] not in last or date > last[r[f"{prefix}Id"]]:
                 last[r[f"{prefix}Id"]] = date
     return last
@@ -445,7 +450,7 @@ def _deprecated_municipalities(
             and mid not in still_exists
             and m.get("municipalityEntryMode") in MUNICIPALITY_TYPES
             and m.get("municipalityAbolitionMode") == "29"
-            and m.get("municipalityAbolitionDate") == last[mid]
+            and _day(m.get("municipalityAbolitionDate")) == last[mid]
             and all(
                 k in m
                 for k in (
@@ -499,7 +504,7 @@ def _deprecated_districts(out: Set[Triple], districts: Iterable[Record]) -> None
         if (
             did in last
             and d.get("districtAbolitionMode") == "29"
-            and d.get("districtAbolitionDate") == last[did]
+            and _day(d.get("districtAbolitionDate")) == last[did]
             and all(
                 k in d
                 for k in ("districtShortName", "cantonId", "districtAbolitionNumber", "districtHistId")

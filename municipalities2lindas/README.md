@@ -25,6 +25,7 @@ Resources live under `https://ld.admin.ch/` (cantons, districts, municipalities,
 | `ECH0071_VERSION` | `1.1` | `1.1` expects namespace `http://www.ech.ch/xmlns/eCH-0071/1`; `1.2.0` expects `.../eCH-0071/2`. |
 | `CANTON_GEOMETRY_YEAR` | `2023` | Year in canton geometry IRIs. |
 | `MUNICIPALITY_GEOMETRY_YEAR` | `2026` | Year in municipality geometry IRIs. |
+| `GEOMETRY_YEAR_AUTODETECT` | `false` | `true` makes `build` pick the newest published geometry year per level (see below). |
 | `TARGET_GRAPH` | `https://lindas.admin.ch/fso/register` | Graph that is replaced. |
 | `LINDAS_QUERY_URL` | `https://lindas.admin.ch/query` | SPARQL endpoint for the diff. |
 | `LINDAS_UPDATE_URL` | empty | GraphDB statements endpoint (the URL must contain `graphdb`); needed only to publish. |
@@ -32,6 +33,10 @@ Resources live under `https://ld.admin.ch/` (cantons, districts, municipalities,
 | `MAX_REMOVED_RATIO` | `0.05` | Share of live triples a run may remove before it aborts (0 to 1; empty means the default). |
 | `ALLOW_LARGE_CHANGE` | `false` | Overrides the safety check. |
 | `DEBUG_LOCAL_TEST` | `false` | Disables TLS verification, for local or proxy setups. |
+
+### Geometry year auto-detection
+
+With `GEOMETRY_YEAR_AUTODETECT=true` (off by default and in every workflow today), `build` probes `geo.ld.admin.ch` and uses the newest published geometry year for cantons and municipalities, instead of the configured years. If the probe fails or finds nothing, the year already in the live graph is kept, even when it is below the configured one, so an outage never changes the graph. Fallbacks, logging, validation and rollback: [docs/agent/municipalities2lindas-geometry-years.md](../docs/agent/municipalities2lindas-geometry-years.md).
 
 ### Schedule
 
@@ -69,7 +74,7 @@ Neither command writes to LINDAS. Publishing is `python -m municipalities2lindas
 Tests (from the repo root):
 
 ```bash
-python -m unittest municipalities2lindas.tests.test_config municipalities2lindas.tests.test_source municipalities2lindas.tests.test_mapper municipalities2lindas.tests.test_serializer municipalities2lindas.tests.test_lindas municipalities2lindas.tests.test_diff municipalities2lindas.tests.test_checks municipalities2lindas.tests.test_schedule
+python -m unittest municipalities2lindas.tests.test_config municipalities2lindas.tests.test_source municipalities2lindas.tests.test_mapper municipalities2lindas.tests.test_serializer municipalities2lindas.tests.test_lindas municipalities2lindas.tests.test_diff municipalities2lindas.tests.test_checks municipalities2lindas.tests.test_schedule municipalities2lindas.tests.test_geometry municipalities2lindas.tests.test_geometry_build
 ```
 
 ## GitHub Actions
@@ -87,7 +92,7 @@ Jobs share data only through artifacts, so `publish` uploads exactly the file th
 
 PROD receives no credentials in step 1: its caller passes no secrets, `PUBLISH_ENABLED` is false, and the publish job is additionally excluded for `PROD`. TEST and INT both use the `GRAPHDB_USER` / `GRAPHDB_PASSWORD_INT` secrets (exposed to the job as `GRAPHDB_USER` / `GRAPHDB_PASSWORD`), as the i14y TEST workflows do. Each environment has its own concurrency group with no cancellation, so a run queues behind a running one and graph writes never overlap. Manual runs accept `DRY_RUN` and `ALLOW_LARGE_CHANGE`.
 
-`ECH0071_VERSION` and the geometry years are not set in any workflow, so the `config.py` defaults apply.
+`ECH0071_VERSION` is not set in any workflow, so the `config.py` default applies. The build job passes `GEOMETRY_YEAR_AUTODETECT`, `CANTON_GEOMETRY_YEAR` and `MUNICIPALITY_GEOMETRY_YEAR` from repo variables (shared by all environments); unset variables keep the `config.py` defaults.
 
 **Step 1 rollout.** TEST and INT publish. PROD is dry-run only (`PUBLISH_ENABLED: false`): it builds and diffs, and never writes. The legacy GitLab pipeline remains the PROD writer until step 2 (eCH-0071 v1.2.0, see docs/agent/municipalities2lindas-ech0071-v1.2.0.md), which must ship before the BFS 2027-01-01 release.
 

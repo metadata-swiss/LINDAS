@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import sys
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional
@@ -19,6 +20,7 @@ from .checks import (
 )
 from .config import MunicipalitiesConfig
 from .diff import decide, diff_graphs, render_markdown, summarize
+from .geometry import GeometryYearError, resolve_geometry_years
 from .lindas import LindasClient
 from .mapper import build_graph
 from .serializer import read_ntriples, write_ntriples
@@ -42,6 +44,25 @@ def _build(args: argparse.Namespace) -> int:
         print(f"ERROR: {error}")
         return 1
 
+    geometry_years = None
+    if config.geometry_year_autodetect:
+        try:
+            resolved = resolve_geometry_years(config, datetime.now(timezone.utc).year)
+        except ValueError as error:
+            print(f"ERROR: invalid geometry year configuration: {error}")
+            return 1
+        except GeometryYearError as error:
+            print(f"ERROR: cannot determine geometry year: {error}")
+            return 1
+        for line in resolved.log:
+            print(line)
+        config = replace(
+            config,
+            canton_geometry_year=resolved.canton,
+            municipality_geometry_year=resolved.municipality,
+        )
+        geometry_years = resolved.details
+
     try:
         triples = build_graph(nomenclature, config)
     except KeyError as error:
@@ -63,9 +84,10 @@ def _build(args: argparse.Namespace) -> int:
         return 1
 
     count = write_ntriples(triples, Path(args.output))
-    Path(args.source_info).write_text(
-        json.dumps(info.to_json(), indent=2), encoding="utf-8"
-    )
+    source_info = info.to_json()
+    if geometry_years is not None:
+        source_info["geometry_years"] = geometry_years
+    Path(args.source_info).write_text(json.dumps(source_info, indent=2), encoding="utf-8")
     print(f"valid_from={info.valid_from} triples={count} sha256={info.sha256}")
     today = datetime.now(timezone.utc).date()
     try:

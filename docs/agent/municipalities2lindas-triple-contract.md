@@ -345,6 +345,8 @@ otherwise the case is built in the unit-test fixture.
   - *Example:* canton 1 links to `…/canton/geometry-g1/1:2023`; municipality 261
     links to `…/municipality/geometry-g1/261:2026`. The years are changed
     through `CANTON_GEOMETRY_YEAR` and `MUNICIPALITY_GEOMETRY_YEAR`.
+    The opt-in flag `GEOMETRY_YEAR_AUTODETECT` can pick them instead; see
+    [municipalities2lindas-geometry-years.md](municipalities2lindas-geometry-years.md).
 - **B8.** `vl:version` from an identity links only the current version (or the
   deprecated pick), not the history.
   - *Example:* `municipalityId` 3514 (Schmitten (GR)) has versions 10007, 14153

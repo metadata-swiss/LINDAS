@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+import re
 import sys
 import time
 from pathlib import Path
+from typing import Optional
 
 import requests
 
 from .config import MunicipalitiesConfig
 from .mapper import Triple
 from .serializer import parse_ntriples
+
+
+class GeometryLookupError(Exception):
+    """The live geometry year query returned an unreadable body."""
 
 
 class LindasClient:
@@ -56,6 +62,27 @@ class LindasClient:
             "application/sparql-results+json",
         )
         return int(response.json()["results"]["bindings"][0]["n"]["value"])
+
+    def fetch_geometry_year(self, subject_iri: str) -> Optional[int]:
+        graph = self.config.target_graph
+        response = self._query(
+            f"SELECT ?g WHERE {{ GRAPH <{graph}> {{ <{subject_iri}> "
+            f"<http://www.opengis.net/ont/geosparql#hasGeometry> ?g }} }}",
+            "application/sparql-results+json",
+        )
+        try:
+            bindings = response.json()["results"]["bindings"]
+        except (ValueError, KeyError, TypeError) as exc:
+            raise GeometryLookupError(f"unreadable SPARQL result: {exc!r}") from exc
+        years = []
+        for binding in bindings:
+            try:
+                match = re.search(r":(\d{4})$", binding["g"]["value"])
+            except (KeyError, TypeError):
+                continue
+            if match:
+                years.append(int(match.group(1)))
+        return max(years) if years else None
 
     def replace_graph(self, nt_path: Path) -> None:
         url = self.config.lindas_update_url
