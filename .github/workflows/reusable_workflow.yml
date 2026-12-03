@@ -54,13 +54,13 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Prepare batches folder
         run: |
           rm -rf batches/*
           mkdir -p batches
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
@@ -115,7 +115,7 @@ jobs:
               print(f"batch_matrix={json.dumps(matrix)}", file=gh)
           PY
       - name: Archive frozen source manifest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: concept-source-manifest-${{ github.run_id }}
           path: concept_source_manifest.json
@@ -144,16 +144,16 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Download frozen source manifest
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: concept-source-manifest-${{ github.run_id }}
           path: reconciliation
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
@@ -215,7 +215,7 @@ jobs:
           SAFE_STATUSES="${SAFE_STATUSES// /_}"
           echo "safe_statuses=$SAFE_STATUSES" >> $GITHUB_OUTPUT
       - name: Archive batch results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         if: always()
         with:
           name: batch-${{ github.run_id }}-${{ steps.sanitize.outputs.safe_statuses }}-${{ matrix.batch_index }}-output
@@ -237,7 +237,7 @@ jobs:
           SAFE_STATUSES="${SAFE_STATUSES// /_}"
           echo "safe_statuses=$SAFE_STATUSES" >> $GITHUB_OUTPUT
       - name: Download all batch artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           path: batches
           pattern: batch-${{ github.run_id }}-${{ steps.sanitize.outputs.safe_statuses }}-*
@@ -260,10 +260,10 @@ jobs:
     runs-on: ${{ inputs.RUNNER }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
@@ -289,7 +289,7 @@ jobs:
           SAFE_STATUSES="${SAFE_STATUSES// /_}"
           echo "safe_statuses=$SAFE_STATUSES" >> $GITHUB_OUTPUT
       - name: Download all batch artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           path: batches
           pattern: batch-${{ github.run_id }}-${{ steps.sanitize.outputs.safe_statuses }}-*
@@ -373,12 +373,12 @@ jobs:
     if: ${{ always() && needs.get-concepts.result == 'success' && (needs.clear-and-upload.result == 'success' || needs.clear-and-upload.result == 'skipped') }}
     runs-on: ${{ inputs.RUNNER }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Download frozen source manifest
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: concept-source-manifest-${{ github.run_id }}
           path: reconciliation
@@ -442,17 +442,17 @@ jobs:
       STARDOG_USER: ${{ secrets.STARDOG_USER }}
       STARDOG_PASSWORD: ${{ secrets.STARDOG_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Download frozen source manifest
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: concept-source-manifest-${{ github.run_id }}
           path: reconciliation
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Download frozen source manifest
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: concept-source-manifest-${{ github.run_id }}
           path: reconciliation
