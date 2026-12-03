@@ -141,7 +141,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Download frozen dataset source manifest
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: dataset-source-manifest-${{ github.run_id }}
           path: reconciliation
@@ -214,18 +214,18 @@ jobs:
             raptor2-utils
           python -m pip install -r requirements.txt
       - name: Download synchronization plan
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: dataset-sync-plan-${{ github.run_id }}
           path: reconciliation
       - name: Download frozen dataset source manifest
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: dataset-source-manifest-${{ github.run_id }}
           path: reconciliation
       - name: Download validated dataset batches
         if: ${{ needs.get-datasets.outputs.total_to_process != '0' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           path: batches
           pattern: dataset-batch-${{ github.run_id }}-*
@@ -313,7 +313,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Download frozen source manifest
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: dataset-source-manifest-${{ github.run_id }}
           path: reconciliation
@@ -379,7 +379,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Download frozen dataset source manifest
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: dataset-source-manifest-${{ github.run_id }}
           path: reconciliation
@@ -387,7 +387,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Download frozen source manifest
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: dataset-source-manifest-${{ github.run_id }}
           path: reconciliation
