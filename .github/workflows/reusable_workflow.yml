@@ -147,7 +147,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Download frozen source manifest
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: concept-source-manifest-${{ github.run_id }}
           path: reconciliation
@@ -237,7 +237,7 @@ jobs:
           SAFE_STATUSES="${SAFE_STATUSES// /_}"
           echo "safe_statuses=$SAFE_STATUSES" >> $GITHUB_OUTPUT
       - name: Download all batch artifacts
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           path: batches
           pattern: batch-${{ github.run_id }}-${{ steps.sanitize.outputs.safe_statuses }}-*
@@ -289,7 +289,7 @@ jobs:
           SAFE_STATUSES="${SAFE_STATUSES// /_}"
           echo "safe_statuses=$SAFE_STATUSES" >> $GITHUB_OUTPUT
       - name: Download all batch artifacts
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           path: batches
           pattern: batch-${{ github.run_id }}-${{ steps.sanitize.outputs.safe_statuses }}-*
@@ -378,7 +378,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Download frozen source manifest
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: concept-source-manifest-${{ github.run_id }}
           path: reconciliation
@@ -444,7 +444,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Download frozen source manifest
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: concept-source-manifest-${{ github.run_id }}
           path: reconciliation
@@ -452,7 +452,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Download frozen source manifest
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: concept-source-manifest-${{ github.run_id }}
           path: reconciliation
