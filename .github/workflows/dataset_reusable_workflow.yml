@@ -57,8 +57,8 @@ jobs:
       batch_matrix: ${{ steps.plan.outputs.batch_matrix }}
       should_finalize: ${{ steps.plan.outputs.should_finalize }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install dependencies
@@ -119,12 +119,12 @@ jobs:
           print(f"Datasets to delete: {len(plan.delete_identifiers)}")
           PY
       - name: Archive synchronization plan
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: dataset-sync-plan-${{ github.run_id }}
           path: dataset_sync_plan.json
       - name: Archive frozen dataset source manifest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: dataset-source-manifest-${{ github.run_id }}
           path: dataset_source_manifest.json
@@ -139,13 +139,13 @@ jobs:
       max-parallel: 5
       matrix: ${{ fromJSON(needs.get-datasets.outputs.batch_matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Download frozen dataset source manifest
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: dataset-source-manifest-${{ github.run_id }}
           path: reconciliation
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install dependencies
@@ -187,7 +187,7 @@ jobs:
           fi
       - name: Archive dataset batch
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: dataset-batch-${{ github.run_id }}-${{ matrix.batch_index }}
           path: batch_${{ matrix.batch_index }}_datasets.ttl
@@ -197,8 +197,8 @@ jobs:
     if: ${{ always() && needs.get-datasets.result == 'success' && (needs.process-batches.result == 'success' || needs.process-batches.result == 'skipped') && needs.get-datasets.outputs.should_finalize == 'true' }}
     runs-on: ${{ inputs.RUNNER }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install dependencies
@@ -214,18 +214,18 @@ jobs:
             raptor2-utils
           python -m pip install -r requirements.txt
       - name: Download synchronization plan
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: dataset-sync-plan-${{ github.run_id }}
           path: reconciliation
       - name: Download frozen dataset source manifest
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: dataset-source-manifest-${{ github.run_id }}
           path: reconciliation
       - name: Download validated dataset batches
         if: ${{ needs.get-datasets.outputs.total_to_process != '0' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           path: batches
           pattern: dataset-batch-${{ github.run_id }}-*
@@ -308,12 +308,12 @@ jobs:
     if: ${{ always() && needs.get-datasets.result == 'success' && (needs.reconcile-and-upload.result == 'success' || needs.reconcile-and-upload.result == 'skipped') }}
     runs-on: ${{ inputs.RUNNER }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Download frozen source manifest
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: dataset-source-manifest-${{ github.run_id }}
           path: reconciliation
@@ -377,17 +377,17 @@ jobs:
       STARDOG_USER: ${{ secrets.STARDOG_USER }}
       STARDOG_PASSWORD: ${{ secrets.STARDOG_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Download frozen dataset source manifest
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: dataset-source-manifest-${{ github.run_id }}
           path: reconciliation
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Download frozen source manifest
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: dataset-source-manifest-${{ github.run_id }}
           path: reconciliation
