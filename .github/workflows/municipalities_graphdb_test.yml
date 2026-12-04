@@ -32,6 +32,7 @@ jobs:
       PUBLISH_ENABLED: true
       DRY_RUN: ${{ inputs.DRY_RUN || false }}
       ALLOW_LARGE_CHANGE: ${{ inputs.ALLOW_LARGE_CHANGE || false }}
+      TARGET_GRAPH: "https://lindas.admin.ch/fso/register-test"
     secrets:
       GRAPHDB_PASSWORD: ${{ secrets.GRAPHDB_PASSWORD_INT }}
       GRAPHDB_USER: ${{ secrets.GRAPHDB_USER }}
