@@ -26,7 +26,7 @@ Resources live under `https://ld.admin.ch/` (cantons, districts, municipalities,
 | `CANTON_GEOMETRY_YEAR` | `2023` | Year in canton geometry IRIs. |
 | `MUNICIPALITY_GEOMETRY_YEAR` | `2026` | Year in municipality geometry IRIs. |
 | `GEOMETRY_YEAR_AUTODETECT` | `false` | `true` makes `build` pick the newest published geometry year per level (see below). |
-| `TARGET_GRAPH` | `https://lindas.admin.ch/fso/register` | Graph that is replaced. |
+| `TARGET_GRAPH` | `https://lindas.admin.ch/fso/register` | Graph that is replaced. In CI, set the optional `TARGET_GRAPH` input in the caller workflow's `with:` block. |
 | `LINDAS_QUERY_URL` | `https://lindas.admin.ch/query` | SPARQL endpoint for the diff. |
 | `LINDAS_UPDATE_URL` | empty | GraphDB statements endpoint (the URL must contain `graphdb`); needed only to publish. |
 | `GRAPHDB_USER` / `GRAPHDB_PASSWORD` | unset | Credentials, needed only to publish. |

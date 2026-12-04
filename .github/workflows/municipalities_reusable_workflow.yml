@@ -16,6 +16,10 @@ on:
       LINDAS_QUERY_URL:
         required: true
         type: string
+      TARGET_GRAPH:
+        required: false
+        type: string
+        default: "https://lindas.admin.ch/fso/register"
       SCHEDULE:
         required: false
         type: string
@@ -37,7 +41,7 @@ on:
 
 env:
   PYTHON_VERSION: "3.10"
-  TARGET_GRAPH: "https://lindas.admin.ch/fso/register"
+  TARGET_GRAPH: ${{ inputs.TARGET_GRAPH }}
   LINDAS_UPDATE_URL: ${{ inputs.LINDAS_UPDATE_URL }}
   LINDAS_QUERY_URL: ${{ inputs.LINDAS_QUERY_URL }}
   ALLOW_LARGE_CHANGE: ${{ inputs.ALLOW_LARGE_CHANGE }}
