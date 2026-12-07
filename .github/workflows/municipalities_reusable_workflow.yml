@@ -154,7 +154,7 @@ jobs:
 
   publish:
     needs: diff
-    if: ${{ needs.diff.outputs.action == 'upload' && inputs.PUBLISH_ENABLED && !inputs.DRY_RUN && inputs.ENVIRONMENT != 'PROD' }}
+    if: ${{ needs.diff.outputs.action == 'upload' && inputs.PUBLISH_ENABLED && !inputs.DRY_RUN }}
     timeout-minutes: 30
     runs-on: ${{ inputs.RUNNER }}
     steps:
