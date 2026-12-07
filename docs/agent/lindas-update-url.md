@@ -44,9 +44,8 @@ manual-clear and TEST full-lifecycle workflows.
 
 Credentials are separate. The i14y exporters read `STARDOG_USER` and `STARDOG_PASSWORD`
 (a legacy name, kept until their cleanup), passed in the caller's `secrets:` block.
-Municipalities reads `GRAPHDB_USER` and `GRAPHDB_PASSWORD` instead. TEST reuses the INT
-GraphDB credentials. Municipalities PROD sets the URL but disables publishing and passes
-no credentials, so it is dry-run only.
+Municipalities reads `GRAPHDB_USER` and `GRAPHDB_PASSWORD` instead, fed per environment
+from `GRAPHDB_{USER,PASSWORD}_MUNICIPALITIES_{TEST,INT,PROD}`.
 
 ## Local use
 

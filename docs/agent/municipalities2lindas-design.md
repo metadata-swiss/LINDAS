@@ -105,12 +105,9 @@ consciously, never added to the baseline just to go green.
 
 ## Rollout state (step 1)
 
-TEST and INT publish. PROD is dry-run only (`PUBLISH_ENABLED: false`, no
-credentials passed) because the legacy GitLab pipeline stays the PROD writer
-until the v1.2.0 switch. Write access of the repo's GraphDB users to
-`fso/register` was never confirmed; the reusable workflow takes credentials as
-caller secrets, so dedicated `MUNICIPALITIES_GRAPHDB_*` secrets only change the
-callers. TEST and INT currently share the secrets `GRAPHDB_USER` / `GRAPHDB_PASSWORD_INT`,
-the same pairing the i14y TEST workflows use. The package reads them as the
-environment variables `GRAPHDB_USER` / `GRAPHDB_PASSWORD`; the i14y exporters still
-use the legacy `STARDOG_*` names.
+TEST, INT and PROD publish. Each caller passes its own secrets,
+`GRAPHDB_USER_MUNICIPALITIES_<ENV>` / `GRAPHDB_PASSWORD_MUNICIPALITIES_<ENV>`: the
+shared i14y credentials had no write permission on `fso/register` (HTTP 403 on
+TEST). The package reads them as the environment variables `GRAPHDB_USER` /
+`GRAPHDB_PASSWORD`; the i14y exporters still use the legacy `STARDOG_*` names.
+The legacy GitLab pipeline must not write PROD `fso/register` in parallel.

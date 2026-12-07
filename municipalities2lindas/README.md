@@ -84,17 +84,17 @@ python -m unittest municipalities2lindas.tests.test_config municipalities2lindas
 1. `schedule-gate`: applies the schedule above. When it says no, every later job is skipped.
 2. `build`: download, map, SHACL check, validate the N-Triples with `rapper`, archive.
 3. `diff`: compare with the live graph and decide `skip`, `upload` or `abort`. It warns (`::warning::`) when the result is `upload` but publishing is disabled, so a PROD run with pending changes always shows the warning.
-4. `publish`: replace the graph and verify the count. Runs only when the diff says `upload`, `PUBLISH_ENABLED` is true, `DRY_RUN` is false and the environment is not `PROD`.
+4. `publish`: replace the graph and verify the count. Runs only when the diff says `upload`, `PUBLISH_ENABLED` is true and `DRY_RUN` is false.
 
 Each caller sets the environment's update and query URLs, the schedule variable and `PUBLISH_ENABLED`; the reusable workflow's target graph is fixed to `https://lindas.admin.ch/fso/register`.
 
 Jobs share data only through artifacts, so `publish` uploads exactly the file that `diff` compared. `municipalities-<run_id>` holds `municipalities.nt`, `source_info.json`, `shacl_report.ttl` and the source zip, and is kept even when `build` fails. `municipalities-diff-<run_id>` holds `municipalities_diff.json`.
 
-PROD receives no credentials in step 1: its caller passes no secrets, `PUBLISH_ENABLED` is false, and the publish job is additionally excluded for `PROD`. TEST and INT both use the `GRAPHDB_USER` / `GRAPHDB_PASSWORD_INT` secrets (exposed to the job as `GRAPHDB_USER` / `GRAPHDB_PASSWORD`), as the i14y TEST workflows do. Each environment has its own concurrency group with no cancellation, so a run queues behind a running one and graph writes never overlap. Manual runs accept `DRY_RUN` and `ALLOW_LARGE_CHANGE`.
+Each caller passes its own secrets, `GRAPHDB_USER_MUNICIPALITIES_<ENV>` and `GRAPHDB_PASSWORD_MUNICIPALITIES_<ENV>` (exposed to the job as `GRAPHDB_USER` / `GRAPHDB_PASSWORD`), separate from the i14y exporters' secrets. Each environment has its own concurrency group with no cancellation, so a run queues behind a running one and graph writes never overlap. Manual runs accept `DRY_RUN` and `ALLOW_LARGE_CHANGE`.
 
 `ECH0071_VERSION` is not set in any workflow, so the `config.py` default applies. The build job passes `GEOMETRY_YEAR_AUTODETECT`, `CANTON_GEOMETRY_YEAR` and `MUNICIPALITY_GEOMETRY_YEAR` from repo variables (shared by all environments); unset variables keep the `config.py` defaults.
 
-**Step 1 rollout.** TEST and INT publish. PROD is dry-run only (`PUBLISH_ENABLED: false`): it builds and diffs, and never writes. The legacy GitLab pipeline remains the PROD writer until step 2 (eCH-0071 v1.2.0, see docs/agent/municipalities2lindas-ech0071-v1.2.0.md), which must ship before the BFS 2027-01-01 release.
+**Step 1 rollout.** TEST, INT and PROD publish (`PUBLISH_ENABLED: true`); `DRY_RUN` on a manual run still builds and diffs only. The legacy GitLab pipeline must no longer write `fso/register` on PROD. Step 2 (eCH-0071 v1.2.0, see docs/agent/municipalities2lindas-ech0071-v1.2.0.md), which must ship before the BFS 2027-01-01 release.
 
 ## Operations
 

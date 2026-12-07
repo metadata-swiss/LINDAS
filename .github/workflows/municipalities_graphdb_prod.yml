@@ -1,4 +1,4 @@
-name: "[MUNICIPALITIES GRAPHDB PROD] Dry-run diff"
+name: "[MUNICIPALITIES GRAPHDB PROD] Update"
 
 on:
   schedule:
@@ -29,6 +29,9 @@ jobs:
       LINDAS_UPDATE_URL: "https://graphdb.lindas.admin.ch/repositories/lindas/statements"
       LINDAS_QUERY_URL: "https://lindas.admin.ch/query"
       SCHEDULE: ${{ vars.MUNICIPALITIES_SCHEDULE_PROD }}
-      PUBLISH_ENABLED: false
+      PUBLISH_ENABLED: true
       DRY_RUN: ${{ inputs.DRY_RUN || false }}
       ALLOW_LARGE_CHANGE: ${{ inputs.ALLOW_LARGE_CHANGE || false }}
+    secrets:
+      GRAPHDB_PASSWORD: ${{ secrets.GRAPHDB_PASSWORD_MUNICIPALITIES_PROD }}
+      GRAPHDB_USER: ${{ secrets.GRAPHDB_USER_MUNICIPALITIES_PROD }}

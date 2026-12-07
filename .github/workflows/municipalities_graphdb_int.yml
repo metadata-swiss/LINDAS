@@ -33,5 +33,5 @@ jobs:
       DRY_RUN: ${{ inputs.DRY_RUN || false }}
       ALLOW_LARGE_CHANGE: ${{ inputs.ALLOW_LARGE_CHANGE || false }}
     secrets:
-      GRAPHDB_PASSWORD: ${{ secrets.GRAPHDB_PASSWORD_INT }}
-      GRAPHDB_USER: ${{ secrets.GRAPHDB_USER }}
+      GRAPHDB_PASSWORD: ${{ secrets.GRAPHDB_PASSWORD_MUNICIPALITIES_INT }}
+      GRAPHDB_USER: ${{ secrets.GRAPHDB_USER_MUNICIPALITIES_INT }}
