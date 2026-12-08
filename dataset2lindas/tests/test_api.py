@@ -100,7 +100,7 @@ class ApiTests(unittest.TestCase):
                 self.get_calls.append((url, kwargs))
                 return Response({"data": [
                     {"identifier": "FIRST"}, {"identifier": "SECOND"}, {"identifier": "THIRD"},
-                ]})
+                ]}, headers={"x-paging-totalrows": "3"})
 
         session = SearchSession()
         identifiers = I14YDatasetsAPI(make_config(), session).get_structured_dataset_identifiers()
@@ -112,6 +112,32 @@ class ApiTests(unittest.TestCase):
             session.get_calls[0][1]["params"],
         )
         self.assertEqual(1, len(session.get_calls))
+
+    def test_structured_inventory_checks_total_header_against_response(self):
+        class SearchSession(Session):
+            def __init__(self, data, headers):
+                super().__init__()
+                self.data = data
+                self.headers = headers
+
+            def get(self, url, **kwargs):
+                self.get_calls.append((url, kwargs))
+                return Response({"data": self.data}, headers=self.headers)
+
+        data = [{"identifier": "FIRST"}, {"identifier": "SECOND"}]
+        cases = [
+            ({}, "no x-paging-totalrows header"),
+            ({"x-paging-totalrows": "invalid"}, "invalid x-paging-totalrows header"),
+            ({"x-paging-totalrows": "-1"}, "negative x-paging-totalrows value"),
+            ({"x-paging-totalrows": "3"}, "received 2 identifiers, x-paging-totalrows is 3"),
+            ({"x-paging-totalrows": "1"}, "received 2 identifiers, x-paging-totalrows is 1"),
+        ]
+        for headers, expected in cases:
+            with self.subTest(headers=headers), self.assertRaisesRegex(ValueError, expected):
+                I14YDatasetsAPI(make_config(), SearchSession(data, headers)).get_structured_dataset_identifiers()
+
+        empty = SearchSession([], {"x-paging-totalrows": "0"})
+        self.assertEqual(set(), I14YDatasetsAPI(make_config(), empty).get_structured_dataset_identifiers())
 
     def test_structured_inventory_rejects_duplicate_identifiers(self):
         class SearchSession(Session):

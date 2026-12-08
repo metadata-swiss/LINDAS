@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import random
+from collections.abc import Mapping
 from pathlib import Path
 from time import sleep
 from typing import Any
@@ -23,6 +24,12 @@ class I14YDatasetsAPI:
         self._dataservice_public_cache: dict[str, bool] = {}
 
     def _get_json(self, url: str, *, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        payload, _ = self._get_json_with_headers(url, params=params)
+        return payload
+
+    def _get_json_with_headers(
+        self, url: str, *, params: dict[str, Any] | None = None
+    ) -> tuple[dict[str, Any], Mapping[str, str]]:
         headers = {"User-Agent": self.config.user_agent, "Accept": "application/json"}
         last_error: Exception | None = None
         for attempt in range(1, self.config.api_retries + 1):
@@ -38,7 +45,7 @@ class I14YDatasetsAPI:
                 payload = response.json()
                 if not isinstance(payload, dict):
                     raise ValueError(f"Unexpected JSON payload from {url}")
-                return payload
+                return payload, response.headers
             except Exception as error:  # requests errors and invalid JSON are retried alike
                 last_error = error
                 if attempt < self.config.api_retries:
@@ -117,7 +124,7 @@ class I14YDatasetsAPI:
         """
         search_url = f"{self.config.datasets_api_url.rsplit('/', 1)[0]}/search"
         # Omitting pagination lets the public API read from one search snapshot.
-        payload = self._get_json(
+        payload, headers = self._get_json_with_headers(
             search_url,
             params={"structure": "WithStructure", "types": "Dataset"},
         )
@@ -134,6 +141,20 @@ class I14YDatasetsAPI:
             if identifier in identifiers:
                 raise ValueError(f"GET /api/search returned duplicate structured dataset identifiers: {identifier!r}")
             identifiers.add(identifier)
+        raw_total = headers.get("x-paging-totalrows")
+        if raw_total is None:
+            raise ValueError("GET /api/search returned no x-paging-totalrows header")
+        try:
+            total = int(raw_total)
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"GET /api/search returned an invalid x-paging-totalrows header: {raw_total!r}") from error
+        if total < 0:
+            raise ValueError(f"GET /api/search returned a negative x-paging-totalrows value: {total}")
+        if len(identifiers) != total:
+            raise ValueError(
+                "GET /api/search returned an inconsistent structured dataset inventory: "
+                f"received {len(identifiers)} identifiers, x-paging-totalrows is {total}"
+            )
         return identifiers
 
     def get_dataset(self, dataset_id: str) -> dict[str, Any]:
