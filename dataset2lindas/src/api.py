@@ -116,35 +116,26 @@ class I14YDatasetsAPI:
         structures that were added or removed without updating ``modifiedAt``.
         """
         search_url = f"{self.config.datasets_api_url.rsplit('/', 1)[0]}/search"
-        identifiers: list[str] = []
-        page = 1
-        while True:
-            payload = self._get_json(
-                search_url,
-                params={
-                    "structure": "WithStructure",
-                    "types": "Dataset",
-                    "page": page,
-                    "pageSize": self.config.page_size,
-                },
-            )
-            data = payload.get("data") or []
-            if not isinstance(data, list):
-                raise ValueError("GET /api/search returned a non-list data member")
-            for dataset in data:
-                if not isinstance(dataset, dict):
-                    raise ValueError("GET /api/search returned a non-object dataset")
-                identifier = dataset.get("identifier")
-                if not isinstance(identifier, str) or not identifier:
-                    raise ValueError("GET /api/search returned a structured dataset without an identifier")
-                identifiers.append(identifier)
-            if not data or len(data) < self.config.page_size:
-                break
-            page += 1
+        # Omitting pagination lets the public API read from one search snapshot.
+        payload = self._get_json(
+            search_url,
+            params={"structure": "WithStructure", "types": "Dataset"},
+        )
+        data = payload.get("data")
+        if not isinstance(data, list):
+            raise ValueError("GET /api/search returned a non-list data member")
+        identifiers: set[str] = set()
+        for dataset in data:
+            if not isinstance(dataset, dict):
+                raise ValueError("GET /api/search returned a non-object dataset")
+            identifier = dataset.get("identifier")
+            if not isinstance(identifier, str) or not identifier:
+                raise ValueError("GET /api/search returned a structured dataset without an identifier")
+            if identifier in identifiers:
+                raise ValueError(f"GET /api/search returned duplicate structured dataset identifiers: {identifier!r}")
+            identifiers.add(identifier)
+        return identifiers
 
-        if len(identifiers) != len(set(identifiers)):
-            raise ValueError("GET /api/search returned duplicate structured dataset identifiers")
-        return set(identifiers)
     def get_dataset(self, dataset_id: str) -> dict[str, Any]:
         payload = self._get_json(f"{self.config.datasets_api_url}/{dataset_id}")
         data = payload.get("data")

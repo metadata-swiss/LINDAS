@@ -94,16 +94,13 @@ class ApiTests(unittest.TestCase):
             session.get_calls[0][1]["params"],
         )
 
-    def test_structured_dataset_identifiers_paginate_the_i14y_search_inventory(self):
+    def test_structured_dataset_identifiers_fetch_the_unpaginated_search_inventory(self):
         class SearchSession(Session):
             def get(self, url, **kwargs):
                 self.get_calls.append((url, kwargs))
-                page = kwargs["params"]["page"]
-                payloads = {
-                    1: {"data": [{"identifier": "FIRST"}, {"identifier": "SECOND"}]},
-                    2: {"data": [{"identifier": "THIRD"}]},
-                }
-                return Response(payloads[page])
+                return Response({"data": [
+                    {"identifier": "FIRST"}, {"identifier": "SECOND"}, {"identifier": "THIRD"},
+                ]})
 
         session = SearchSession()
         identifiers = I14YDatasetsAPI(make_config(), session).get_structured_dataset_identifiers()
@@ -111,10 +108,51 @@ class ApiTests(unittest.TestCase):
         self.assertEqual({"FIRST", "SECOND", "THIRD"}, identifiers)
         self.assertEqual("https://api.example/search", session.get_calls[0][0])
         self.assertEqual(
-            {"structure": "WithStructure", "types": "Dataset", "page": 1, "pageSize": 2},
+            {"structure": "WithStructure", "types": "Dataset"},
             session.get_calls[0][1]["params"],
         )
-        self.assertEqual(2, session.get_calls[1][1]["params"]["page"])
+        self.assertEqual(1, len(session.get_calls))
+
+    def test_structured_inventory_rejects_duplicate_identifiers(self):
+        class SearchSession(Session):
+            def get(self, url, **kwargs):
+                self.get_calls.append((url, kwargs))
+                return Response({"data": [{"identifier": "FIRST"}, {"identifier": "FIRST"}]})
+
+        session = SearchSession()
+        with self.assertRaisesRegex(ValueError, "duplicate structured dataset identifiers: 'FIRST'"):
+            I14YDatasetsAPI(make_config(), session).get_structured_dataset_identifiers()
+        self.assertEqual(1, len(session.get_calls))
+
+    def test_structured_inventory_rejects_missing_or_invalid_data(self):
+        class SearchSession(Session):
+            def __init__(self, payload):
+                super().__init__()
+                self.payload = payload
+
+            def get(self, url, **kwargs):
+                self.get_calls.append((url, kwargs))
+                return Response(self.payload)
+
+        for payload in ({}, {"data": None}, {"data": {}}, {"data": "invalid"}):
+            with self.subTest(payload=payload), self.assertRaisesRegex(ValueError, "non-list data member"):
+                session = SearchSession(payload)
+                I14YDatasetsAPI(make_config(), session).get_structured_dataset_identifiers()
+
+    def test_structured_inventory_rejects_invalid_records(self):
+        class SearchSession(Session):
+            def get(self, url, **kwargs):
+                self.get_calls.append((url, kwargs))
+                return Response({"data": [{"identifier": ""}]})
+
+        session = SearchSession()
+        with patch("dataset2lindas.src.api.sleep") as sleep:
+            with self.assertRaisesRegex(ValueError, "without an identifier"):
+                I14YDatasetsAPI(make_config(), session).get_structured_dataset_identifiers()
+
+        self.assertEqual(1, len(session.get_calls))
+        sleep.assert_not_called()
+
     def test_existing_datasets_reads_dct_identifier_without_uri_prefix_filter(self):
         api = LindasDatasetsAPI(make_config(), Session())
         queries = []
