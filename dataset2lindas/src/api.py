@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import random
+from collections.abc import Mapping
 from pathlib import Path
 from time import sleep
 from typing import Any
@@ -23,6 +24,12 @@ class I14YDatasetsAPI:
         self._dataservice_public_cache: dict[str, bool] = {}
 
     def _get_json(self, url: str, *, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        payload, _ = self._get_json_with_headers(url, params=params)
+        return payload
+
+    def _get_json_with_headers(
+        self, url: str, *, params: dict[str, Any] | None = None
+    ) -> tuple[dict[str, Any], Mapping[str, str]]:
         headers = {"User-Agent": self.config.user_agent, "Accept": "application/json"}
         last_error: Exception | None = None
         for attempt in range(1, self.config.api_retries + 1):
@@ -38,7 +45,7 @@ class I14YDatasetsAPI:
                 payload = response.json()
                 if not isinstance(payload, dict):
                     raise ValueError(f"Unexpected JSON payload from {url}")
-                return payload
+                return payload, response.headers
             except Exception as error:  # requests errors and invalid JSON are retried alike
                 last_error = error
                 if attempt < self.config.api_retries:
@@ -116,35 +123,40 @@ class I14YDatasetsAPI:
         structures that were added or removed without updating ``modifiedAt``.
         """
         search_url = f"{self.config.datasets_api_url.rsplit('/', 1)[0]}/search"
-        identifiers: list[str] = []
-        page = 1
-        while True:
-            payload = self._get_json(
-                search_url,
-                params={
-                    "structure": "WithStructure",
-                    "types": "Dataset",
-                    "page": page,
-                    "pageSize": self.config.page_size,
-                },
+        # Omitting pagination lets the public API read from one search snapshot.
+        payload, headers = self._get_json_with_headers(
+            search_url,
+            params={"structure": "WithStructure", "types": "Dataset"},
+        )
+        data = payload.get("data")
+        if not isinstance(data, list):
+            raise ValueError("GET /api/search returned a non-list data member")
+        identifiers: set[str] = set()
+        for dataset in data:
+            if not isinstance(dataset, dict):
+                raise ValueError("GET /api/search returned a non-object dataset")
+            identifier = dataset.get("identifier")
+            if not isinstance(identifier, str) or not identifier:
+                raise ValueError("GET /api/search returned a structured dataset without an identifier")
+            if identifier in identifiers:
+                raise ValueError(f"GET /api/search returned duplicate structured dataset identifiers: {identifier!r}")
+            identifiers.add(identifier)
+        raw_total = headers.get("x-paging-totalrows")
+        if raw_total is None:
+            raise ValueError("GET /api/search returned no x-paging-totalrows header")
+        try:
+            total = int(raw_total)
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"GET /api/search returned an invalid x-paging-totalrows header: {raw_total!r}") from error
+        if total < 0:
+            raise ValueError(f"GET /api/search returned a negative x-paging-totalrows value: {total}")
+        if len(identifiers) != total:
+            raise ValueError(
+                "GET /api/search returned an inconsistent structured dataset inventory: "
+                f"received {len(identifiers)} identifiers, x-paging-totalrows is {total}"
             )
-            data = payload.get("data") or []
-            if not isinstance(data, list):
-                raise ValueError("GET /api/search returned a non-list data member")
-            for dataset in data:
-                if not isinstance(dataset, dict):
-                    raise ValueError("GET /api/search returned a non-object dataset")
-                identifier = dataset.get("identifier")
-                if not isinstance(identifier, str) or not identifier:
-                    raise ValueError("GET /api/search returned a structured dataset without an identifier")
-                identifiers.append(identifier)
-            if not data or len(data) < self.config.page_size:
-                break
-            page += 1
+        return identifiers
 
-        if len(identifiers) != len(set(identifiers)):
-            raise ValueError("GET /api/search returned duplicate structured dataset identifiers")
-        return set(identifiers)
     def get_dataset(self, dataset_id: str) -> dict[str, Any]:
         payload = self._get_json(f"{self.config.datasets_api_url}/{dataset_id}")
         data = payload.get("data")
