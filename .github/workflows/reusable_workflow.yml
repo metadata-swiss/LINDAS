@@ -451,67 +451,30 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - name: Download frozen source manifest
-        uses: actions/download-artifact@v7
-        with:
-          name: concept-source-manifest-${{ github.run_id }}
-          path: reconciliation
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
       - name: Compare imported concept versions by registration status
+        id: concept_metrics
         shell: bash
         run: |
-          python - <<'PY'
-          import json
-          import os
-
-          from concept2sharedDimension.src.versioning.config import TARGET_GRAPH
-          from concept2sharedDimension.src.versioning.utils import I14YAPIHelper, LindasAPIHelper
-
-          I14YAPIHelper.load_export_manifest("reconciliation/concept_source_manifest.json")
-          source_counts = I14YAPIHelper.get_exported_concept_status_counts()
-          if not source_counts:
-              raise RuntimeError("No source concept status metrics were recorded")
-
-          values = " ".join(json.dumps(status) for status in sorted(source_counts))
-          query = f'''\
-          PREFIX adms: <http://www.w3.org/ns/adms#>
-          PREFIX schema: <http://schema.org/>
-          PREFIX vl: <https://version.link/>
-          SELECT ?status (COUNT(DISTINCT ?concept_version) AS ?count)
-          WHERE {{
-            GRAPH <{TARGET_GRAPH}> {{
-              VALUES ?status {{ {values} }}
-              ?concept_version a schema:DefinedTermSet, vl:Version ;
-                               adms:status ?status .
-            }}
-          }}
-          GROUP BY ?status
-          ORDER BY ?status
-          '''
-          target_counts = {status: 0 for status in source_counts}
-          for row in LindasAPIHelper.lindas_query(query):
-              status = row["status"]["value"]
-              target_counts[status] = int(row["count"]["value"])
-
-          summary = [
-              "## Concept source/LINDAS metrics",
-              "",
-              "| Registration status | i14y versions | LINDAS versions |",
-              "| --- | ---: | ---: |",
-          ]
-          summary.extend(
-              f"| {status} | {source_counts[status]} | {target_counts.get(status, 0)} |"
-              for status in sorted(source_counts)
-          )
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
-              output.write("\n".join(summary) + "\n")
-
-          print(f"i14y concept versions by status: {source_counts}")
-          print(f"LINDAS concept versions by status: {target_counts}")
-          if target_counts != source_counts:
-              raise RuntimeError("Concept source/LINDAS status metrics do not match")
-          PY
+          python -m concept2sharedDimension.src.versioning.status_reconciliation verify-initial \
+            --manifest reconciliation/concept_source_manifest.json
+      - name: Install RDF validator for reconciliation
+        if: steps.concept_metrics.outputs.needs_reconciliation == 'true'
+        run: |
+          sudo apt-get update \
+            -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" \
+            -o Dir::Etc::sourceparts="-"
+          sudo apt-get install -y \
+            -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" \
+            -o Dir::Etc::sourceparts="-" \
+            raptor2-utils
+      - name: Reconcile concept version status mismatches and verify metrics
+        if: steps.concept_metrics.outputs.needs_reconciliation == 'true'
+        shell: bash
+        run: |
+          python -m concept2sharedDimension.src.versioning.status_reconciliation reconcile \
+            --manifest reconciliation/concept_source_manifest.json
   final-summary:
     needs: [get-concepts, process-batches, clear-and-upload, publish-portal-metadata, verify-source-metrics]
     runs-on: ${{ inputs.RUNNER }}
