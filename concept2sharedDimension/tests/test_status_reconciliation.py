@@ -11,7 +11,7 @@ from rdflib import ConjunctiveGraph, Graph, Literal, Namespace, URIRef
 from rdflib.namespace import RDF
 
 from concept2sharedDimension.src.versioning.config import BASE_URI, TARGET_GRAPH
-from concept2sharedDimension.src.versioning import status_reconciliation as recovery
+from concept2sharedDimension.src.versioning import status_reconciliation as recovery, utils
 from concept2sharedDimension.src.versioning.utils import I14YAPIHelper, LindasAPIHelper
 
 
@@ -26,10 +26,8 @@ def concept(identifier, version, status):
     }
 
 
-def run_command(action):
-    with patch("sys.argv", ["status_reconciliation", action, "--manifest", "frozen.json"]), patch.object(
-        I14YAPIHelper, "load_export_manifest"
-    ):
+def run_command(action, manifest="frozen.json"):
+    with patch("sys.argv", ["status_reconciliation", action, "--manifest", str(manifest)]):
         recovery.main()
 
 
@@ -61,18 +59,21 @@ class StatusQueryTests(unittest.TestCase):
         return uri
 
     def test_failed_metrics_trigger_targeted_repair_and_successful_recheck(self):
-        uri = self.add_version("1.0", "Recorded")
-        item = {
+        old_uri = self.add_version("1.0", "Recorded")
+        latest_uri = self.add_version("2.0", "Recorded")
+        old = {
             **concept("A", "1.0", "Superseded"),
             "publisher": {"identifier": "CH1", "name": {"en": "Publisher"}},
             "name": {"en": "Concept"},
             "description": {"en": "Description"},
             "codeListEntries": [{"code": "X", "name": {"en": "Entry"}}],
         }
+        latest = {**old, **concept("A", "2.0", "Recorded")}
 
         def delete(identifier):
             self.assertEqual("A", identifier)
-            self.graph.remove((uri, None, None))
+            self.graph.remove((old_uri, None, None))
+            self.graph.remove((latest_uri, None, None))
 
         def upload(path, target):
             self.assertEqual(TARGET_GRAPH, target)
@@ -81,29 +82,37 @@ class StatusQueryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             summary = Path(directory) / "summary"
             outputs = Path(directory) / "outputs"
+            manifest = Path(directory) / "manifest.json"
+            manifest.write_text(json.dumps({
+                "schemaVersion": 1, "selectedConcepts": [latest, old], "versions": [old, latest],
+            }), encoding="utf-8")
             with (
                 patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(summary), GITHUB_OUTPUT=str(outputs)),
-                patch.object(I14YAPIHelper, "local_identifier_concepts_map", {"A": [item]}),
-                patch.object(I14YAPIHelper, "get_all_concepts", return_value=[item]),
-                patch.object(I14YAPIHelper, "get_concept_data", return_value={"data": item}),
-                patch.object(I14YAPIHelper, "get_version_list", return_value=[item]),
-                patch.object(I14YAPIHelper, "get_exported_concept_status_counts", return_value={"Recorded": 0, "Superseded": 1}),
+                patch.object(utils, "STATUSES", ["Recorded", "Superseded"]),
+                patch.multiple(
+                    I14YAPIHelper, local_id_concepts_map={}, local_identifier_concepts_map={},
+                    source_inventory_loaded=False, source_registration_statuses=(), source_concept_status_counts={},
+                ),
+                patch.object(I14YAPIHelper, "get_version_list", wraps=I14YAPIHelper.get_version_list) as get_versions,
                 patch.object(I14YAPIHelper, "get_protected_vocabulary_versions", return_value=set()),
-                patch.object(LindasAPIHelper, "get_lindas_concept_versions", return_value={"A": ["1.0"]}),
-                patch.object(LindasAPIHelper, "delete_concept", side_effect=delete),
+                patch.object(LindasAPIHelper, "get_lindas_concept_versions", return_value={"A": ["1.0", "2.0"]}),
+                patch.object(LindasAPIHelper, "delete_concept", side_effect=delete) as delete_concept,
                 patch.object(LindasAPIHelper, "graphdb_upload_ttl", side_effect=upload),
                 patch.object(recovery.subprocess, "run", side_effect=lambda args, **kw: Graph().parse(args[-1], format="turtle")),
             ):
-                run_command("verify-initial")
+                run_command("verify-initial", manifest)
                 self.assertEqual("needs_reconciliation=true", outputs.read_text().strip())
-                run_command("reconcile")
+                run_command("reconcile", manifest)
+                get_versions.assert_called_once_with("A")
+                delete_concept.assert_called_once_with("A")
 
             report = summary.read_text().splitlines()
             self.assertIn("## Concept source/LINDAS metrics", report)
             self.assertIn("## Concept source/LINDAS metrics after reconciliation", report)
             self.assertIn("| Superseded | 1 | 0 |", report)
             self.assertIn("| Superseded | 1 | 1 |", report)
-        self.assertEqual({Literal("Superseded")}, set(self.graph.objects(uri, self.adms.status)))
+        self.assertEqual({Literal("Superseded")}, set(self.graph.objects(old_uri, self.adms.status)))
+        self.assertEqual({Literal("Recorded")}, set(self.graph.objects(latest_uri, self.adms.status)))
 
     def test_queries_count_and_group_version_statuses(self):
         self.add_version("1.0", "Recorded")
@@ -120,6 +129,7 @@ class StatusWorkflowTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as directory,
             patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(Path(directory) / "summary")),
+            patch.object(I14YAPIHelper, "load_export_manifest"),
             patch.object(recovery, "reconcile_status_mismatches"),
             patch.object(I14YAPIHelper, "get_exported_concept_status_counts", return_value={"Recorded": 1}),
             patch.object(recovery, "read_target_counts", return_value={"Recorded": 2}),
@@ -131,6 +141,7 @@ class StatusWorkflowTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as directory,
             patch.dict(os.environ, GITHUB_OUTPUT=str(Path(directory) / "outputs")),
+            patch.object(I14YAPIHelper, "load_export_manifest"),
             patch.object(recovery, "compare_metrics", return_value=True),
             patch.object(recovery, "reconcile_status_mismatches") as repair,
         ):

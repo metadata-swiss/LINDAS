@@ -66,7 +66,7 @@ def reconcile_status_mismatches():
     """Prepare and validate replacement RDF before changing the target graph."""
     target_versions = LindasAPIHelper.get_lindas_concept_versions()
     target_statuses = LindasAPIHelper.get_lindas_concept_version_statuses()
-    selected = []
+    selected_by_identifier = {}
     for concept in I14YAPIHelper.get_all_concepts():
         identifier = concept["identifiers"][0]
         versions = set(target_versions.get(identifier, []))
@@ -80,13 +80,14 @@ def reconcile_status_mismatches():
         if not expected:
             raise RuntimeError(f"Frozen inventory has no versions for concept {identifier}")
         if expected != actual:
-            selected.append(concept)
+            # One version ID is enough to regenerate all versions of this identifier.
+            selected_by_identifier.setdefault(identifier, concept["id"])
 
-    if not selected:
+    if not selected_by_identifier:
         print("No concept version status differences found; no reconciliation performed")
         return []
 
-    identifiers = [concept["identifiers"][0] for concept in selected]
+    identifiers = list(selected_by_identifier)
     existing = [
         identifier for identifier in identifiers
         if identifier in target_versions or identifier in target_statuses
@@ -98,17 +99,17 @@ def reconcile_status_mismatches():
             if any((identifier, version) in protected for version in versions):
                 raise RuntimeError(f"Cannot reconcile protected concept {identifier}")
 
-    print(f"Reconciling {len(selected)} concept(s): {', '.join(identifiers)}")
+    print(f"Reconciling {len(identifiers)} concept(s): {', '.join(identifiers)}")
     with TemporaryDirectory() as directory:
         output = Path(directory) / "concept-status-reconciliation.ttl"
         processor = VersionProcessor(BASE_URI, output_file=output)
         try:
-            for concept in selected:
-                processor.process_new_concept(concept["id"])
+            for concept_id in selected_by_identifier.values():
+                processor.process_new_concept(concept_id)
         finally:
             processor.vm.close()
         concept_count, version_count = processor.vm.graph.final_counts()
-        if concept_count != len(selected) or version_count == 0:
+        if concept_count != len(identifiers) or version_count == 0:
             raise RuntimeError("Concept status reconciliation did not produce all selected concepts")
         subprocess.run(["rapper", "-i", "turtle", "-c", str(output)], check=True)
         for identifier in existing:
