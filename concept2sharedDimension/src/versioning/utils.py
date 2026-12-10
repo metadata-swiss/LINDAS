@@ -355,6 +355,33 @@ class LindasAPIHelper:
         return LindasAPIHelper.lindas_concept_versions
 
     @staticmethod
+    def get_lindas_concept_version_statuses():
+        """Read every concept-version status in one query for incremental reconciliation."""
+        query = f"""
+            PREFIX adms: <http://www.w3.org/ns/adms#>
+            PREFIX schema: <http://schema.org/>
+            PREFIX vl: <https://version.link/>
+            PREFIX pav: <http://purl.org/pav/>
+            SELECT DISTINCT ?concept_identifier ?version ?status
+            WHERE {{
+                GRAPH <{TARGET_GRAPH}> {{
+                    ?concept a schema:DefinedTermSet, vl:Version ;
+                        schema:identifier ?concept_identifier ;
+                        pav:version ?version .
+                    OPTIONAL {{ ?concept adms:status ?status . }}
+                }}
+            }}
+        """
+        statuses = {}
+        for row in LindasAPIHelper.lindas_query(query):
+            identifier = row["concept_identifier"]["value"]
+            version = row["version"]["value"]
+            version_statuses = statuses.setdefault(identifier, {}).setdefault(version, set())
+            if "status" in row:
+                version_statuses.add(row["status"]["value"])
+        return statuses
+
+    @staticmethod
     def get_lindas_code_versions(concept_identifier):
         if concept_identifier not in LindasAPIHelper.lindas_code_versions.keys():
             query = f"""
@@ -840,6 +867,18 @@ class I14YAPIHelper:
             for concept in I14YAPIHelper.local_identifier_concepts_map.get(concept_identifier, [])
             if concept.get("version") is not None
         }
+
+    @staticmethod
+    def get_exported_concept_version_statuses(concept_identifier):
+        """Return the frozen status values for each selected CodeList version."""
+        statuses = {}
+        for concept in I14YAPIHelper.local_identifier_concepts_map.get(concept_identifier, []):
+            version = concept.get("version")
+            status = concept.get("registrationStatus")
+            if version is None or not isinstance(status, str) or not status:
+                raise ValueError(f"Concept {concept_identifier} has a version without a valid status")
+            statuses.setdefault(str(version), set()).add(status)
+        return statuses
 
     @staticmethod
     def write_export_manifest(path):

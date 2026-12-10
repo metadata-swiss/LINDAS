@@ -94,4 +94,6 @@ Set `DEBUG_LOCAL_TEST=true` only in environments that require the local proxy/TL
 4. Generates and uploads the two stable VoID/DCAT portal dataset descriptions, even when no concept requires a new Turtle batch.
 5. Compares i14y and LINDAS counts of concept *versions* for every configured registration status.
 
-A metric mismatch fails the workflow. The TEST full-lifecycle workflow additionally clears the graph, imports the complete inventory, deletes every concept with the production deletion mechanism and verifies that no triples remain.
+If the counts differ, the workflow compares individual version statuses, prepares and validates replacement Turtle for affected concepts, and checks the counts again. The workflow fails if reconciliation fails or the counts still differ. This recovery runs only after a metrics mismatch; equal aggregate counts do not guarantee that every individual status matches.
+
+The TEST full-lifecycle workflow additionally clears the graph, imports the complete inventory, deletes every concept with the production deletion mechanism and verifies that no triples remain.
