@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import os
 import unittest
-from unittest.mock import patch
+from dataclasses import replace
+from unittest.mock import Mock, patch
 
+import requests
 from rdflib import ConjunctiveGraph, URIRef
 from rdflib.namespace import DCAT, DCTERMS, RDF, RDFS
 
@@ -41,7 +43,8 @@ class Response:
         self.headers = headers or {}
 
     def raise_for_status(self):
-        return None
+        if self.status_code >= 400:
+            raise requests.HTTPError(str(self.status_code), response=self)
 
     def json(self):
         return self.payload
@@ -67,6 +70,31 @@ class Session:
 
 
 class ApiTests(unittest.TestCase):
+    def test_inaccessible_dataservice_is_omitted_without_retry_and_cached(self):
+        for status in (401, 403, 404):
+            with self.subTest(status=status):
+                session = Mock(spec=Session)
+                session.get.return_value = Response(status_code=status)
+                api = I14YDatasetsAPI(replace(make_config(), api_retries=2), session)
+                self.assertFalse(api.is_dataservice_public("restricted"))
+                self.assertFalse(api.is_dataservice_public("restricted"))
+                session.get.assert_called_once()
+
+    def test_dataservice_outage_retries_and_is_not_cached_as_private(self):
+        session = Mock(spec=Session)
+        session.get.side_effect = [
+            Response(status_code=503), Response(status_code=503),
+            Response({"data": {"publicationLevel": "Public"}}, status_code=200),
+        ]
+        api = I14YDatasetsAPI(replace(make_config(), api_retries=2), session)
+        with patch("dataset2lindas.src.api.sleep") as sleep:
+            with self.assertRaises(RuntimeError):
+                api.is_dataservice_public("service")
+            sleep.assert_called_once()
+        self.assertTrue(api.is_dataservice_public("service"))
+        self.assertTrue(api.is_dataservice_public("service"))
+        self.assertEqual(3, session.get.call_count)
+
     def test_dataset_listing_paginates_without_filters(self):
         session = Session()
         datasets = I14YDatasetsAPI(make_config(), session).get_all_datasets()

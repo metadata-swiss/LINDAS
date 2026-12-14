@@ -305,7 +305,10 @@ jobs:
 
   publish-portal-metadata:
     needs: [get-datasets, reconcile-and-upload]
-    if: ${{ always() && needs.get-datasets.result == 'success' && (needs.reconcile-and-upload.result == 'success' || needs.reconcile-and-upload.result == 'skipped') }}
+    if: >-
+      ${{ !cancelled() && needs.get-datasets.result == 'success' &&
+          (needs.reconcile-and-upload.result == 'success' ||
+           (needs.reconcile-and-upload.result == 'skipped' && needs.get-datasets.outputs.should_finalize == 'false')) }}
     runs-on: ${{ inputs.RUNNER }}
     steps:
       - uses: actions/checkout@v6

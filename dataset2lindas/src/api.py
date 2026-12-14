@@ -28,7 +28,11 @@ class I14YDatasetsAPI:
         return payload
 
     def _get_json_with_headers(
-        self, url: str, *, params: dict[str, Any] | None = None
+        self,
+        url: str,
+        *,
+        params: dict[str, Any] | None = None,
+        propagate_http_statuses: tuple[int, ...] = (),
     ) -> tuple[dict[str, Any], Mapping[str, str]]:
         headers = {"User-Agent": self.config.user_agent, "Accept": "application/json"}
         last_error: Exception | None = None
@@ -47,6 +51,12 @@ class I14YDatasetsAPI:
                     raise ValueError(f"Unexpected JSON payload from {url}")
                 return payload, response.headers
             except Exception as error:  # requests errors and invalid JSON are retried alike
+                if (
+                    isinstance(error, requests.HTTPError)
+                    and error.response is not None
+                    and error.response.status_code in propagate_http_statuses
+                ):
+                    raise
                 last_error = error
                 if attempt < self.config.api_retries:
                     sleep(random.uniform(1, 2))
@@ -200,13 +210,24 @@ class I14YDatasetsAPI:
         ) from last_error
 
     def is_dataservice_public(self, dataservice_id: str) -> bool:
-        if dataservice_id not in self._dataservice_public_cache:
-            payload = self._get_json(f"{self.config.dataservices_api_url}/{dataservice_id}")
+        if dataservice_id in self._dataservice_public_cache:
+            return self._dataservice_public_cache[dataservice_id]
+
+        try:
+            payload, _ = self._get_json_with_headers(
+                f"{self.config.dataservices_api_url}/{dataservice_id}",
+                propagate_http_statuses=(401, 403, 404),
+            )
+        except requests.HTTPError:
+            # A public dataset may reference a service unavailable to anonymous readers.
+            public = False
+        else:
             data = payload.get("data")
             if not isinstance(data, dict):
                 raise ValueError(f"GET /api/dataservices/{dataservice_id} returned no dataservice")
-            self._dataservice_public_cache[dataservice_id] = data.get("publicationLevel") == "Public"
-        return self._dataservice_public_cache[dataservice_id]
+            public = data.get("publicationLevel") == "Public"
+        self._dataservice_public_cache[dataservice_id] = public
+        return public
 
 
 class LindasDatasetsAPI:
