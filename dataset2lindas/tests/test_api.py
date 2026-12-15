@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import os
 import unittest
-from unittest.mock import patch
+from dataclasses import replace
+from unittest.mock import Mock, patch
 
+import requests
 from rdflib import ConjunctiveGraph, URIRef
 from rdflib.namespace import DCAT, DCTERMS, RDF, RDFS
 
@@ -41,7 +43,8 @@ class Response:
         self.headers = headers or {}
 
     def raise_for_status(self):
-        return None
+        if self.status_code >= 400:
+            raise requests.HTTPError(str(self.status_code), response=self)
 
     def json(self):
         return self.payload
@@ -67,6 +70,73 @@ class Session:
 
 
 class ApiTests(unittest.TestCase):
+    def test_missing_dataservice_warns_once_without_reading_the_catalogue(self):
+        session = Mock(spec=Session)
+        session.get.return_value = Response(status_code=404)
+        api = I14YDatasetsAPI(replace(make_config(), api_retries=2), session)
+        with self.assertLogs(I14YDatasetsAPI.__module__, level="WARNING") as logs:
+            self.assertFalse(api.is_dataservice_public("missing"))
+            self.assertFalse(api.is_dataservice_public("missing"))
+        self.assertEqual(1, len(logs.records))
+        self.assertIn("missing (HTTP 404)", logs.records[0].getMessage())
+        session.get.assert_called_once()
+
+    def test_access_denials_require_absence_from_the_public_catalogue(self):
+        session = Mock(spec=Session)
+        session.get.side_effect = [
+            Response(status_code=401),
+            Response({"data": [{"id": "listed"}]}, headers={"x-paging-totalrows": "1"}),
+            Response(status_code=403),
+            Response(status_code=403),
+            Response({"data": {"publicationLevel": "Public"}}),
+        ]
+        config = make_config()
+        api = I14YDatasetsAPI(config, session)
+        with self.assertLogs(I14YDatasetsAPI.__module__, level="WARNING") as logs:
+            self.assertFalse(api.is_dataservice_public("private"))
+            self.assertFalse(api.is_dataservice_public("private"))
+            self.assertFalse(api.is_dataservice_public("internal"))
+        self.assertEqual(2, len(logs.records))
+        self.assertIn("private (HTTP 401)", logs.records[0].getMessage())
+        self.assertIn("internal (HTTP 403)", logs.records[1].getMessage())
+        with self.assertRaisesRegex(RuntimeError, "HTTP 403.*listed"):
+            api.is_dataservice_public("listed")
+        self.assertTrue(api.is_dataservice_public("listed"))
+        self.assertEqual(
+            [config.dataservices_api_url + suffix for suffix in ("/private", "", "/internal", "/listed", "/listed")],
+            [call.args[0] for call in session.get.call_args_list],
+        )
+
+    def test_access_denial_fails_if_the_public_catalogue_cannot_confirm_absence(self):
+        cases = [
+            (Response(status_code=401), requests.HTTPError),
+            (Response({"data": []}, headers={"x-paging-totalrows": "0"}), ValueError),
+            (Response({"data": [{"id": "first"}]}, headers={"x-paging-totalrows": "2"}), ValueError),
+            (Response({"data": [{}]}, headers={"x-paging-totalrows": "1"}), ValueError),
+        ]
+        for catalogue, expected_error in cases:
+            with self.subTest(catalogue=catalogue.payload, status=catalogue.status_code):
+                session = Mock(spec=Session)
+                session.get.side_effect = [Response(status_code=401), catalogue]
+                api = I14YDatasetsAPI(make_config(), session)
+                with self.assertRaises(expected_error):
+                    api.is_dataservice_public("service")
+
+    def test_dataservice_outage_retries_and_is_not_cached_as_private(self):
+        session = Mock(spec=Session)
+        session.get.side_effect = [
+            Response(status_code=503), Response(status_code=503),
+            Response({"data": {"publicationLevel": "Public"}}, status_code=200),
+        ]
+        api = I14YDatasetsAPI(replace(make_config(), api_retries=2), session)
+        with patch("dataset2lindas.src.api.sleep") as sleep:
+            with self.assertRaises(RuntimeError):
+                api.is_dataservice_public("service")
+            sleep.assert_called_once()
+        self.assertTrue(api.is_dataservice_public("service"))
+        self.assertTrue(api.is_dataservice_public("service"))
+        self.assertEqual(3, session.get.call_count)
+
     def test_dataset_listing_paginates_without_filters(self):
         session = Session()
         datasets = I14YDatasetsAPI(make_config(), session).get_all_datasets()

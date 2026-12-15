@@ -68,6 +68,8 @@ https://register.ld.admin.ch/i14y/concept/{theme-vocabulary}/{theme-code}/versio
 
 For every distribution `accessServices` entry, the exporter calls `GET /api/dataservices/{id}`. It emits `dcat:accessService` only when the service has `publicationLevel: Public`.
 
+A 404 skips the link. On a 401 or 403, the exporter skips the link only if the complete public i14y service catalogue confirms the service is absent. If the service is listed or the check fails, the batch fails. Each skipped HTTP lookup logs the service ID and status.
+
 No triples describing the DataService itself are generated. The endpoint is used solely to decide whether the link is allowed.
 
 ### Optional common catalogue

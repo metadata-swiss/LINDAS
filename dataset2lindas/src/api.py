@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import random
 from collections.abc import Mapping
@@ -15,6 +16,9 @@ import requests
 from .config import DatasetConfig
 
 
+logger = logging.getLogger(__name__)
+
+
 class I14YDatasetsAPI:
     """Read-only client for the public DCAT dataset and dataservice endpoints."""
 
@@ -22,13 +26,18 @@ class I14YDatasetsAPI:
         self.config = config
         self.session = session or requests.Session()
         self._dataservice_public_cache: dict[str, bool] = {}
+        self._listed_dataservice_ids: set[str] | None = None
 
     def _get_json(self, url: str, *, params: dict[str, Any] | None = None) -> dict[str, Any]:
         payload, _ = self._get_json_with_headers(url, params=params)
         return payload
 
     def _get_json_with_headers(
-        self, url: str, *, params: dict[str, Any] | None = None
+        self,
+        url: str,
+        *,
+        params: dict[str, Any] | None = None,
+        propagate_http_statuses: tuple[int, ...] = (),
     ) -> tuple[dict[str, Any], Mapping[str, str]]:
         headers = {"User-Agent": self.config.user_agent, "Accept": "application/json"}
         last_error: Exception | None = None
@@ -47,6 +56,12 @@ class I14YDatasetsAPI:
                     raise ValueError(f"Unexpected JSON payload from {url}")
                 return payload, response.headers
             except Exception as error:  # requests errors and invalid JSON are retried alike
+                if (
+                    isinstance(error, requests.HTTPError)
+                    and error.response is not None
+                    and error.response.status_code in propagate_http_statuses
+                ):
+                    raise
                 last_error = error
                 if attempt < self.config.api_retries:
                     sleep(random.uniform(1, 2))
@@ -199,14 +214,48 @@ class I14YDatasetsAPI:
             f"i14y structure request failed after {self.config.api_retries} attempts: {url}"
         ) from last_error
 
+    def _get_listed_dataservice_ids(self) -> set[str]:
+        """Return all service IDs listed in the public i14y dataservice catalogue."""
+        if self._listed_dataservice_ids is None:
+            payload, headers = self._get_json_with_headers(
+                self.config.dataservices_api_url, propagate_http_statuses=(401, 403)
+            )
+            services = payload.get("data")
+            if not isinstance(services, list) or not services:
+                raise ValueError("Cannot verify dataservice visibility against an empty or invalid i14y catalogue")
+            ids = set()
+            for service in services:
+                service_id = service.get("id") if isinstance(service, dict) else None
+                if not isinstance(service_id, str) or not service_id:
+                    raise ValueError("Missing dataservice id in the public i14y catalogue")
+                ids.add(service_id)
+            if len(ids) != len(services) or headers.get("x-paging-totalrows") != str(len(ids)):
+                raise ValueError("Cannot verify dataservice visibility against an incomplete i14y catalogue")
+            self._listed_dataservice_ids = ids
+        return self._listed_dataservice_ids
+
     def is_dataservice_public(self, dataservice_id: str) -> bool:
-        if dataservice_id not in self._dataservice_public_cache:
-            payload = self._get_json(f"{self.config.dataservices_api_url}/{dataservice_id}")
+        if dataservice_id in self._dataservice_public_cache:
+            return self._dataservice_public_cache[dataservice_id]
+
+        try:
+            payload, _ = self._get_json_with_headers(
+                f"{self.config.dataservices_api_url}/{dataservice_id}",
+                propagate_http_statuses=(401, 403, 404),
+            )
+        except requests.HTTPError as error:
+            status = error.response.status_code
+            if status != 404 and dataservice_id in self._get_listed_dataservice_ids():
+                raise RuntimeError(f"i14y returned HTTP {status} for publicly listed dataservice {dataservice_id}") from error
+            logger.warning("Omitting dcat:accessService for i14y dataservice %s (HTTP %s)", dataservice_id, status)
+            public = False
+        else:
             data = payload.get("data")
             if not isinstance(data, dict):
                 raise ValueError(f"GET /api/dataservices/{dataservice_id} returned no dataservice")
-            self._dataservice_public_cache[dataservice_id] = data.get("publicationLevel") == "Public"
-        return self._dataservice_public_cache[dataservice_id]
+            public = data.get("publicationLevel") == "Public"
+        self._dataservice_public_cache[dataservice_id] = public
+        return public
 
 
 class LindasDatasetsAPI:
