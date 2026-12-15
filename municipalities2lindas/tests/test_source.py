@@ -57,6 +57,26 @@ class ParseTests(unittest.TestCase):
             n = parse_nomenclature(xml, NS1)
         self.assertNotIn("districtAbolitionDate", n.districts[0])
 
+    def test_pre_1960_placeholder_id_is_made_unique(self):
+        def municipality(hist, mid):
+            return (
+                f"<municipality><historyMunicipalityId>{hist}</historyMunicipalityId>"
+                f"<municipalityId>{mid}</municipalityId></municipality>"
+            )
+
+        xml = (
+            f'<eCH-0071:nomenclature xmlns:eCH-0071="{NS2}"><validFrom>2026-01-01</validFrom>'
+            "<cantons/><districts/><municipalities>"
+            + municipality(16136, 7700)
+            + municipality(16137, 7700)
+            + municipality(13688, 261)
+            + "</municipalities></eCH-0071:nomenclature>"
+        ).encode()
+        n = parse_nomenclature(xml, NS2)
+        self.assertEqual(
+            [m["municipalityId"] for m in n.municipalities], ["770016136", "770016137", "261"]
+        )
+
     def test_parse_rejects_wrong_namespace(self):
         wrong = self.xml.replace(b"eCH-0071/1", b"eCH-0071/2")
         with self.assertRaises(SourceError) as ctx:

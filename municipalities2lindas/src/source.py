@@ -26,6 +26,7 @@ Record = Dict[str, str]
 
 MIN_COUNTS = {"cantons": 26, "districts": 300, "municipalities": 5000}
 DOWNLOAD_ATTEMPTS = 3
+PRE_1960_MUNICIPALITY_ID = "7700"
 
 
 class SourceError(RuntimeError):
@@ -120,6 +121,14 @@ def _records(section: Optional[ET.Element]) -> List[Record]:
     return records
 
 
+def _disambiguate_pre_1960(municipalities: List[Record]) -> None:
+    """BFS gives every municipality that only existed before 1960 the number 7700
+    (see docs/agent/municipalities2lindas-ech0071-v1.2.0.md); make each one unique."""
+    for record in municipalities:
+        if record.get("municipalityId") == PRE_1960_MUNICIPALITY_ID:
+            record["municipalityId"] = PRE_1960_MUNICIPALITY_ID + record["historyMunicipalityId"]
+
+
 def parse_nomenclature(xml_bytes: bytes, expected_namespace: str) -> Nomenclature:
     try:
         root = ET.fromstring(xml_bytes)
@@ -134,11 +143,13 @@ def parse_nomenclature(xml_bytes: bytes, expected_namespace: str) -> Nomenclatur
     valid_from = root.findtext("validFrom")
     if not valid_from:
         raise SourceError("Source has no <validFrom>")
+    municipalities = _records(root.find("municipalities"))
+    _disambiguate_pre_1960(municipalities)
     return Nomenclature(
         valid_from=valid_from,
         cantons=_records(root.find("cantons")),
         districts=_records(root.find("districts")),
-        municipalities=_records(root.find("municipalities")),
+        municipalities=municipalities,
     )
 
 

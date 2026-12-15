@@ -48,6 +48,24 @@ Measured on the 2026-01-01 files; re-measure on the file you actually use.
   `…/changeevent/{n}_{histId}` (admission mode 20) become real events
   `…/changeevent/{n}`. Consumers referencing those event IRIs are affected.
 
+## Pre-1960 municipalities share `municipalityId` 7700
+
+In v1.2.0, all 468 municipality versions of municipalities that existed only
+before 1960 carry `municipalityId` 7700 (confirmed by BFS as intended, not a
+placeholder; no correction planned; BFS says to key on `historyMunicipalityId`).
+Present since at least the 2026-01-01 delivery. Left alone, `…/municipality/7700`
+would merge ~470 unrelated municipalities and fail SHACL (`schema:name`,
+`vl:version` max count).
+
+`source._disambiguate_pre_1960` rewrites those records to
+`7700{historyMunicipalityId}` (e.g. `770016136`) at parse time, so identity,
+register and `vl:identityIdentifier` all use the synthetic number. They are
+9 digits; real numbers stop at 9760, so they cannot collide. Each such identity
+has exactly one version; BFS provides no link between versions of the same real
+municipality. The numbers are ours, not BFS's. BFS declined to reserve real numbers
+(the cantonal number ranges have no room and renumbering is out of the question),
+so this derivation is permanent.
+
 ## Do not assume
 
 - The v1.2.0 XML element names/structure equal v1.1. Diff the XSDs first and

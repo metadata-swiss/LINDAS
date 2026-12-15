@@ -76,7 +76,7 @@ The build fails on any violation not in `shapes/known_violations.json`.
 | --- | --- |
 | `VersionLink.ttl` | Unchanged. One known violation: `district/111` has two `vl:version` and two names (quirk B2). |
 | `Specialized.ttl`, `identities.ttl` | Unchanged; conform. |
-| `versions.ttl` | Updated from the legacy copy, which was stale: `district/changeevent/157` became a real merger on 2026-01-01 (6 predecessors, successor `district/version/10321`, `validFrom` allowed). The closed-shape check stays; it is the only guard that no eCH-0071 register triples land on district event IRIs (quirk B1). |
+| `versions.ttl` | Updated from the legacy copy, which was stale: `district/changeevent/157` is the admission of district Moutier on 2026-01-01 (successor `district/version/10321`, `validFrom` allowed, no predecessors). The 2026 file wrongly gave it the six Neuchâtel districts abolished in 2017 as predecessors; the 2027 delivery moved them to `district/changeevent/156` (confirmed by BFS as a deliberate correction). Moutier's admission mode changed 24 to 21 because 24 is reserved for moving a whole district, so 157 has no predecessor by design; this one `VersionLink.ttl` xone violation is baselined in `known_violations.json`. The closed-shape check stays; it is the only guard that no eCH-0071 register triples land on district event IRIs (quirk B1). |
 | legacy `sameAs.ttl` | Not copied; nothing produces `owl:sameAs`, it always failed. |
 | legacy smoke ASK (no duplicate municipality name) | Rewritten as a shape in `Smoke.ttl` so all checks run in one engine. |
 
