@@ -1,3 +1,6 @@
 [{"shape_file": "VersionLink.ttl", "focus_node": "https://ld.admin.ch/district/111",
   "path": "https://version.link/version", "component": "MaxCountConstraintComponent",
-  "reason": "legacy-parity B2: current and mode-29 deprecated versions (10229, 10119)"}]
+  "reason": "legacy-parity B2: current and mode-29 deprecated versions (10229, 10119)"},
+ {"shape_file": "VersionLink.ttl", "focus_node": "https://ld.admin.ch/district/changeevent/157",
+  "path": null, "component": "XoneConstraintComponent",
+  "reason": "eCH-0071 2027 data: admission of district Moutier (10321, mode 21) has no predecessor and is not an initial recording; confirmed intended by BFS (mode 24 is only for moving a whole district)"}]

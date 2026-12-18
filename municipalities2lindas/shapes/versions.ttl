@@ -19,15 +19,5 @@ PREFIX sh: <http://www.w3.org/ns/shacl#>
     [
       sh:path vl:inVersionedIdentitySet ;
       sh:hasValue <https://ld.admin.ch/fso/register> ;
-    ],
-    [
-      sh:path vl:predecessor ;
-      sh:hasValue
-        <https://ld.admin.ch/district/version/10186>,
-        <https://ld.admin.ch/district/version/10191>,
-        <https://ld.admin.ch/district/version/10181>,
-        <https://ld.admin.ch/district/version/10183>,
-        <https://ld.admin.ch/district/version/10176>,
-        <https://ld.admin.ch/district/version/10185>
-    ] ;
+    ]
 ] .

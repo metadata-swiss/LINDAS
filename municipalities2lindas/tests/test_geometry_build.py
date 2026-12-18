@@ -35,7 +35,7 @@ class GeometryBuildTest(unittest.TestCase):
 
     def _build(self, env):
         buffer = io.StringIO()
-        with patch.dict(os.environ, env, clear=True), redirect_stdout(buffer):
+        with patch.dict(os.environ, {"ECH0071_VERSION": "1.1", **env}, clear=True), redirect_stdout(buffer):
             code = main([
                 "build", "--source-file", str(FIXTURE), "--output", str(self.out),
                 "--source-info", str(self.info), "--skip-count-check",
@@ -74,7 +74,7 @@ class GeometryBuildTest(unittest.TestCase):
     def test_invalid_configured_year_fails_fast(self):
         buffer = io.StringIO()
         env = {"GEOMETRY_YEAR_AUTODETECT": "true", "CANTON_GEOMETRY_YEAR": "2023a"}
-        with patch.dict(os.environ, env, clear=True), redirect_stdout(buffer):
+        with patch.dict(os.environ, {"ECH0071_VERSION": "1.1", **env}, clear=True), redirect_stdout(buffer):
             code = main([
                 "build", "--source-file", str(FIXTURE), "--output", str(self.out),
                 "--source-info", str(self.info), "--skip-count-check",
@@ -90,7 +90,7 @@ class GeometryBuildTest(unittest.TestCase):
         buffer = io.StringIO()
         env = {"GEOMETRY_YEAR_AUTODETECT": "true"}
         with patch(RESOLVER, side_effect=GeometryYearError("canton: both failed")), \
-                patch.dict(os.environ, env, clear=True), redirect_stdout(buffer):
+                patch.dict(os.environ, {"ECH0071_VERSION": "1.1", **env}, clear=True), redirect_stdout(buffer):
             code = main([
                 "build", "--source-file", str(FIXTURE), "--output", str(self.out),
                 "--source-info", str(self.info), "--skip-count-check",

@@ -1,9 +1,11 @@
 import io
 import json
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from municipalities2lindas.src.checks import (
     SHAPES_DIR,
@@ -28,6 +30,9 @@ class ChecksTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.tmp = Path(self._tmp.name)
+        env = mock.patch.dict(os.environ, {"ECH0071_VERSION": "1.1"})
+        env.start()
+        self.addCleanup(env.stop)
         self.shapes = self.tmp / "shapes"
         self.shapes.mkdir()
         (self.shapes / "Smoke.ttl").write_bytes((SHAPES_DIR / "Smoke.ttl").read_bytes())

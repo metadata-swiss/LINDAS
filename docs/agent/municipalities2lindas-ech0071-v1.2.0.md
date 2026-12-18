@@ -27,12 +27,16 @@ legacy pipeline breaks the same way if BFS drops `1.1`.
   one-off large change. An empty live graph skips the safety check
   (`diff.decide`), so a fresh TEST import needs no override.
 
-## What is not in place
+## Where the version is set
 
-No workflow sets `ECH0071_VERSION`; every run uses the `config.py` default
-`1.1`. The switch is not done until the version is set, either as an `env`
-entry in `municipalities_reusable_workflow.yml` (or a caller input) or by
-changing the default.
+`municipalities_reusable_workflow.yml` sets `ECH0071_VERSION: "1.2.0"` at
+workflow level, and the `config.py` default is `1.2.0` as well. The 2027-01-01
+BFS zip contains no `1.1` folder, so `1.1` now fails source selection.
+
+Rolling back to v1.1 or to a zip older than 2027-01-01 is not supported.
+`shapes/versions.ttl` matches the 2027 data: it closes
+`district/changeevent/157` without `vl:predecessor`, and the 2026 files (v1.1
+and v1.2.0) give that event six predecessors, so their build fails SHACL.
 
 ## Known difference v1.1 → v1.2.0 (both files valid from 2026-01-01)
 
@@ -47,6 +51,41 @@ Measured on the 2026-01-01 files; re-measure on the file you actually use.
   change-event IRIs**: the synthetic 1960 initial recordings
   `…/changeevent/{n}_{histId}` (admission mode 20) become real events
   `…/changeevent/{n}`. Consumers referencing those event IRIs are affected.
+
+## Pre-1960 municipalities share `municipalityId` 7700
+
+In v1.2.0, all 468 municipality versions of municipalities that existed only
+before 1960 carry `municipalityId` 7700 (confirmed by BFS as intended, not a
+placeholder; no correction planned; BFS says to key on `historyMunicipalityId`).
+Present since at least the 2026-01-01 delivery. Left alone, `…/municipality/7700`
+would merge ~470 unrelated municipalities and fail SHACL (`schema:name`,
+`vl:version` max count).
+
+`source._disambiguate_pre_1960` rewrites those records to
+`7700{historyMunicipalityId}` (e.g. `770016136`) at parse time, so identity
+IRIs, register IRIs and `vl:identityIdentifier` use the synthetic number. The
+register literals `ech:municipalityId` and `schema:identifier` keep the BFS
+value 7700 (stored as `bfsMunicipalityId` on the record), because the register
+mirrors BFS. A 7700 record without `historyMunicipalityId` is skipped with a
+warning. The synthetic numbers are 9 digits; real numbers stop at 9760, so they
+cannot collide.
+
+Each such identity has exactly one version, and every version gets a deprecated
+identity whatever its abolition mode (in the 2027 file: 185 × 29, 151 × 26,
+132 × 23). Real ids keep the legacy rule, where only the last mode-29 version
+makes a deprecated identity; applied per version, that rule would skip the 23/26
+ones and leave nameless `schema:inDefinedTermSet` stubs from inference. The
+other identity filters (entry mode 11/12/13, resolvable `districtHistId`,
+abolition number, short name) still apply; a 7700 version that fails one is
+logged as a warning (none in the 2027 file). The
+abolition number of a 23/26 version matches its successor's admission number
+(often a real BFS id), but versions are not chained to one identity across 7700
+and real ids. These identities have no swisstopo `prov:hadPrimarySource`:
+swisstopo has no boundary resource for the synthetic numbers.
+
+The numbers are ours, not BFS's. BFS declined to reserve real numbers (the
+cantonal number ranges have no room and renumbering is out of the question), so
+this derivation is permanent.
 
 ## Do not assume
 
@@ -82,8 +121,8 @@ Measured on the 2026-01-01 files; re-measure on the file you actually use.
    if event IRIs change.
 5. Get sign-off from BFS and the consumers on the reviewed diff
    (ElCom, Zefix, SBB DiDok, BLV, BAKOM, BAFU, BFS territorial).
-6. Set `ECH0071_VERSION=1.2.0` for the workflows (see "What is not in place").
-   Without it the runs below still read v1.1.
+6. `ECH0071_VERSION=1.2.0` is set in the reusable workflow (see "Where the
+   version is set").
 7. TEST: fresh import into an empty graph; INT: dry run, then real run. Use
    `ALLOW_LARGE_CHANGE=true` for the one-off run only.
 8. PROD cutover: set `PUBLISH_ENABLED: true` and pass credentials in
