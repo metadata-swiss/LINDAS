@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Iterable, Optional, Set, Tuple, Union
 
 from rdflib import XSD, Literal, Namespace, URIRef
@@ -26,6 +27,8 @@ LD = "https://ld.admin.ch/"
 AGVCH = "https://register.ld.admin.ch/agvch/"
 
 Triple = Tuple[URIRef, URIRef, Union[URIRef, Literal]]
+
+logger = logging.getLogger(__name__)
 
 
 def lit_int(text: str) -> Literal:
@@ -390,8 +393,12 @@ def _municipality_identity(
         (SCHEMA.name, lit_str(m["municipalityShortName"])),
         (SCHEMA.isPartOf, URIRef(f"{LD}district/{district_ids[m['districtHistId']]}")),
         (PROV.hadPrimarySource, URIRef(f"{AGVCH}municipalityversion/{m['historyMunicipalityId']}")),
-        (PROV.hadPrimarySource, URIRef(f"https://geo.ld.admin.ch/boundaries/municipality/{mid}")),
     ]
+    # swisstopo has no boundary resource for a synthetic pre-1960 number (nor a geometry).
+    if BFS_MUNICIPALITY_ID not in m:
+        pairs.append(
+            (PROV.hadPrimarySource, URIRef(f"https://geo.ld.admin.ch/boundaries/municipality/{mid}"))
+        )
     if not deprecated:
         pairs += [
             (GN.featureCode, GN["A.ADM3"]),
@@ -423,6 +430,8 @@ def _current_municipalities(
         ):
             typ = MUNICIPALITY_TYPES[m["municipalityEntryMode"]]
             s = _municipality_identity(out, m, district_ids, typ, deprecated=False)
+            if BFS_MUNICIPALITY_ID in m:
+                continue
             out.add(
                 (
                     s,
@@ -450,12 +459,16 @@ def _deprecated_municipalities(
     }
     for m in municipalities:
         mid = m.get("municipalityId")
-        if (
+        # A synthetic pre-1960 id has a single version, whatever mode ended it.
+        last_version = BFS_MUNICIPALITY_ID in m or (
             mid in last
-            and mid not in still_exists
-            and m.get("municipalityEntryMode") in MUNICIPALITY_TYPES
             and m.get("municipalityAbolitionMode") == "29"
             and _day(m.get("municipalityAbolitionDate")) == last[mid]
+        )
+        if (
+            last_version
+            and mid not in still_exists
+            and m.get("municipalityEntryMode") in MUNICIPALITY_TYPES
             and all(
                 k in m
                 for k in (
@@ -470,6 +483,9 @@ def _deprecated_municipalities(
             # legacy-parity: B3, B4
             typ = MUNICIPALITY_TYPES[m["municipalityEntryMode"]]
             _municipality_identity(out, m, district_ids, typ, deprecated=True)
+        elif BFS_MUNICIPALITY_ID in m:
+            # Its version still links to this identity, which stays empty.
+            logger.warning("Pre-1960 municipality %s gets no identity: %s", mid, m)
 
 
 def _district_identity(out: Set[Triple], d: Record, deprecated: bool) -> None:

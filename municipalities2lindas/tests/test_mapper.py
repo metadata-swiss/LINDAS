@@ -320,6 +320,61 @@ class IdentityEdgeCasesTest(unittest.TestCase):
     def test_entry_mode_outside_11_12_13_gives_no_identity(self):
         self.assertEqual(self.identity(self.muni("1", municipalityEntryMode="14")), set())
 
+    @classmethod
+    def pre_1960(cls, abolition_mode):
+        return cls.muni(
+            "16136",
+            municipalityId="770016136",
+            bfsMunicipalityId=PRE_1960_MUNICIPALITY_ID,
+            municipalityAbolitionNumber="5",
+            municipalityAbolitionMode=abolition_mode,
+            municipalityAbolitionDate="1850-12-31",
+        )
+
+    def test_pre_1960_identity_has_no_swisstopo_source(self):
+        got = self.identity(self.pre_1960("29"), mid="770016136")
+        self.assertIn((RDF.type, VL.Deprecated), got)
+        self.assertEqual(
+            {o for (p, o) in got if p == PROV.hadPrimarySource},
+            {URIRef(AGVCH + "municipalityversion/16136")},
+        )
+
+    def test_current_pre_1960_identity_has_no_swisstopo_geometry(self):
+        rec = self.muni("16136", municipalityId="770016136", bfsMunicipalityId=PRE_1960_MUNICIPALITY_ID)
+        got = self.identity(rec, mid="770016136")
+        self.assertIn((RDF.type, SCHEMA.DefinedTerm), got)
+        self.assertEqual({o for (p, o) in got if p == GEO.hasGeometry}, set())
+
+    def test_pre_1960_version_renamed_or_moved_gets_deprecated_identity(self):
+        for mode in ("23", "26"):
+            with self.subTest(abolition_mode=mode):
+                got = self.identity(self.pre_1960(mode), mid="770016136")
+                self.assertIn((RDF.type, VL.Identity), got)
+                self.assertIn((RDF.type, VL.Deprecated), got)
+                self.assertIn((SCHEMA.name, lit_str("X")), got)
+                self.assertIn((VL.version, URIRef(LD + "municipality/version/16136")), got)
+
+    def test_pre_1960_version_without_identity_logs_warning(self):
+        rec = self.pre_1960("23")
+        rec["municipalityEntryMode"] = "14"
+        with self.assertLogs("municipalities2lindas.src.mapper", "WARNING") as logs:
+            got = self.identity(rec, mid="770016136")
+        self.assertEqual(got, set())
+        self.assertTrue(any("770016136" in line for line in logs.output))
+
+    def test_pre_1960_version_with_identity_logs_nothing(self):
+        with self.assertNoLogs("municipalities2lindas.src.mapper", "WARNING"):
+            self.identity(self.pre_1960("23"), mid="770016136")
+
+    def test_real_id_abolished_without_mode_29_gives_no_identity(self):
+        rec = self.muni(
+            "1",
+            municipalityAbolitionNumber="5",
+            municipalityAbolitionMode="26",
+            municipalityAbolitionDate="2010-01-01",
+        )
+        self.assertEqual(self.identity(rec), set())
+
 
 class EventTriplesTest(unittest.TestCase):
     @classmethod

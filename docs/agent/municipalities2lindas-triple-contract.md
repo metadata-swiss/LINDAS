@@ -185,7 +185,8 @@ municipality version `v` whose entry mode maps to `munType` and whose
 - `schema:isPartOf <https://ld.admin.ch/district/{districtIdOf}>`
 - `geo:hasGeometry <https://geo.ld.admin.ch/boundaries/municipality/geometry-g1/{municipalityId}:{MUNICIPALITY_GEOMETRY_YEAR}>`
 - `prov:hadPrimarySource <register municipalityversion of v>`
-- `prov:hadPrimarySource <https://geo.ld.admin.ch/boundaries/municipality/{municipalityId}>`
+- `prov:hadPrimarySource <https://geo.ld.admin.ch/boundaries/municipality/{municipalityId}>`,
+  omitted for synthetic pre-1960 ids (see `municipalities2lindas-ech0071-v1.2.0.md`)
 
 **Deprecated municipality identity** (`Identity-Municipality-Deprecated.rq`).
 
@@ -196,6 +197,8 @@ municipality version `v` whose entry mode maps to `munType` and whose
   a `districtHistId` that resolves.
 - The subquery's max is grouped only by id, so compute it the same way: across
   all mode-29 versions of the id that have an entry mode.
+- Not legacy: a synthetic pre-1960 id has one version, which qualifies whatever
+  its abolition mode (see `municipalities2lindas-ech0071-v1.2.0.md`).
 
 For each such version: `a vl:Identity, vl:Deprecated, munType`; `vl:version v`;
 `vl:inVersionedIdentitySet REG`; `schema:identifier`; `schema:name`;

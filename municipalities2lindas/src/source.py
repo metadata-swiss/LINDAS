@@ -128,8 +128,8 @@ def _disambiguate_pre_1960(municipalities: List[Record]) -> None:
     (see docs/agent/municipalities2lindas-ech0071-v1.2.0.md); make each one unique."""
     kept: List[Record] = []
     for record in municipalities:
+        hist = record.get("historyMunicipalityId")
         if record.get("municipalityId") == PRE_1960_MUNICIPALITY_ID:
-            hist = record.get("historyMunicipalityId")
             if hist is None:
                 logger.warning(
                     "Skipping municipality %s without historyMunicipalityId: %s",
@@ -139,6 +139,8 @@ def _disambiguate_pre_1960(municipalities: List[Record]) -> None:
                 continue
             record[BFS_MUNICIPALITY_ID] = PRE_1960_MUNICIPALITY_ID
             record["municipalityId"] = PRE_1960_MUNICIPALITY_ID + hist
+        elif hist is None:
+            raise SourceError(f"Municipality without historyMunicipalityId: {record}")
         kept.append(record)
     municipalities[:] = kept
 

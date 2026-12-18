@@ -91,6 +91,17 @@ class ParseTests(unittest.TestCase):
         self.assertEqual([m["municipalityId"] for m in n.municipalities], ["261"])
         self.assertTrue(any("7700" in line for line in logs.output))
 
+    def test_parse_rejects_municipality_without_history_id(self):
+        xml = (
+            f'<eCH-0071:nomenclature xmlns:eCH-0071="{NS2}"><validFrom>2026-01-01</validFrom>'
+            "<cantons/><districts/><municipalities>"
+            "<municipality><historyMunicipalityId/><municipalityId>261</municipalityId></municipality>"
+            "</municipalities></eCH-0071:nomenclature>"
+        ).encode()
+        with self.assertRaises(SourceError) as ctx:
+            parse_nomenclature(xml, NS2)
+        self.assertIn("'municipalityId': '261'", str(ctx.exception))
+
     def test_parse_rejects_wrong_namespace(self):
         wrong = self.xml.replace(b"eCH-0071/1", b"eCH-0071/2")
         with self.assertRaises(SourceError) as ctx:

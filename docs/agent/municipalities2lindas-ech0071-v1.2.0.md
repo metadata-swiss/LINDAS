@@ -67,12 +67,25 @@ IRIs, register IRIs and `vl:identityIdentifier` use the synthetic number. The
 register literals `ech:municipalityId` and `schema:identifier` keep the BFS
 value 7700 (stored as `bfsMunicipalityId` on the record), because the register
 mirrors BFS. A 7700 record without `historyMunicipalityId` is skipped with a
-warning. They are
-9 digits; real numbers stop at 9760, so they cannot collide. Each such identity
-has exactly one version; BFS provides no link between versions of the same real
-municipality. The numbers are ours, not BFS's. BFS declined to reserve real numbers
-(the cantonal number ranges have no room and renumbering is out of the question),
-so this derivation is permanent.
+warning. The synthetic numbers are 9 digits; real numbers stop at 9760, so they
+cannot collide.
+
+Each such identity has exactly one version, and every version gets a deprecated
+identity whatever its abolition mode (in the 2027 file: 185 × 29, 151 × 26,
+132 × 23). Real ids keep the legacy rule, where only the last mode-29 version
+makes a deprecated identity; applied per version, that rule would skip the 23/26
+ones and leave nameless `schema:inDefinedTermSet` stubs from inference. The
+other identity filters (entry mode 11/12/13, resolvable `districtHistId`,
+abolition number, short name) still apply; a 7700 version that fails one is
+logged as a warning (none in the 2027 file). The
+abolition number of a 23/26 version matches its successor's admission number
+(often a real BFS id), but versions are not chained to one identity across 7700
+and real ids. These identities have no swisstopo `prov:hadPrimarySource`:
+swisstopo has no boundary resource for the synthetic numbers.
+
+The numbers are ours, not BFS's. BFS declined to reserve real numbers (the
+cantonal number ranges have no room and renumbering is out of the question), so
+this derivation is permanent.
 
 ## Do not assume
 
