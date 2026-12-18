@@ -290,6 +290,22 @@ No date. These merge with admission events of the same number.
     ⇒ `d schema:containedInPlace c, CHE . c schema:containsPlace d .
     c schema:hasPart d`
 
+## A4. Extensions beyond the legacy output (#1131)
+
+Deliberately not in the legacy pipeline; the golden file stays legacy-only and
+`test_build_graph_matches_golden` subtracts these triples before comparing.
+
+- `E ech:mutationReason <https://ld.admin.ch/ech/71/mutationreason/{code}>`
+  for every admission event (mode in the A2 table, or 20) and every abolition
+  event. A merged event carries one reason per distinct mode on its two sides
+  (e.g. 29 and 21). No event, no reason: admission mode 25 (B6) adds nothing.
+  Codes missing from the scheme add nothing, so links never dangle.
+- The scheme `https://ld.admin.ch/ech/71/mutationreason` and its concepts, loaded
+  from `municipalities2lindas/vocab/mutation-reasons.ttl`, are part of the graph.
+  Labels: de/fr from the v1.1 description; the code sets match the v1.2.0 XSD.
+- `shapes/versions.ttl` allows the property on the closed shape of
+  `district/changeevent/157`.
+
 ## B. Legacy quirks kept for parity
 
 Each quirk is a legacy bug reproduced on purpose so output stays triple-identical.
