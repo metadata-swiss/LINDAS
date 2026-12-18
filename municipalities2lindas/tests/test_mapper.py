@@ -15,12 +15,15 @@ from municipalities2lindas.src.mapper import (
     PROV,
     REG,
     SCHEMA,
+    SKOS,
     VL,
     Nomenclature,
+    MUTATION_REASON,
     build_graph,
     event_triples,
     identity_triples,
     inferred_triples,
+    mutation_reason_vocab_triples,
     lit_date,
     lit_int,
     lit_str,
@@ -406,6 +409,37 @@ class EventTriplesTest(unittest.TestCase):
         self.has(v + "11001", VL.endEvent, e)
         self.has(v + "11003", VL.startEvent, e)
 
+    def test_mutation_reasons_on_events(self):
+        mr = ECH["mutationreason/"]
+        # territorial change: mode 26 on both the abolished and admitted side
+        self.assertEqual(
+            self.objects(LD + "municipality/changeevent/2001", MUTATION_REASON),
+            {URIRef(str(mr) + "26")},
+        )
+        # fusion: abolition mode 29 and admission mode 21 meet on one event
+        self.assertEqual(
+            self.objects(LD + "municipality/changeevent/2005", MUTATION_REASON),
+            {URIRef(str(mr) + "29")},
+        )
+        self.assertEqual(
+            self.objects(LD + "municipality/changeevent/2002", MUTATION_REASON),
+            {URIRef(str(mr) + "23")},
+        )
+        self.assertEqual(
+            self.objects(LD + "municipality/changeevent/1000_11001", MUTATION_REASON),
+            {URIRef(str(mr) + "20")},
+        )
+
+    def test_no_reason_without_event(self):
+        # legacy-parity: B6 - admission mode 25 mints no event, so no reason either
+        self.assertEqual(self.about(LD + "municipality/changeevent/2004"), set())
+
+    def test_reasons_resolve_in_scheme(self):
+        concepts = {s for s, p, o in mutation_reason_vocab_triples() if o == SKOS.Concept}
+        for _, p, o in self.triples:
+            if p == MUTATION_REASON:
+                self.assertIn(o, concepts)
+
     def test_rename_and_hierarchy_types(self):
         self.has(LD + "municipality/changeevent/2002", RDF.type, VL.ChangeOfName)
         self.has(LD + "municipality/changeevent/157", RDF.type, VL.ChangeInHierarchy)
@@ -447,6 +481,7 @@ class EventTriplesTest(unittest.TestCase):
                 t(e, VL.predecessor, v + "11008"),
                 t(e, VL.predecessor, v + "11009"),
                 t(e, VL.inVersionedIdentitySet, REG),
+                t(e, MUTATION_REASON, ECH["mutationreason/29"]),
             },
         )
 
@@ -540,6 +575,7 @@ class InferenceAndGraphTest(unittest.TestCase):
             register_and_version_triples(self.nom, self.config)
             | identity_triples(self.nom, self.config)
             | event_triples(self.nom)
+            | mutation_reason_vocab_triples()
         )
         new = inferred_triples(base)
         self.assertTrue(new)
@@ -556,14 +592,16 @@ class InferenceAndGraphTest(unittest.TestCase):
             expected = set(g)
         finally:
             rdflib.NORMALIZE_LITERALS = old
-        if self.graph != expected:
+        # the golden file is the legacy output; strip what #1131 adds on top
+        graph = {x for x in self.graph if x[1] != MUTATION_REASON} - mutation_reason_vocab_triples()
+        if graph != expected:
             diff = sorted(
-                [("only-code",) + x for x in self.graph - expected]
+                [("only-code",) + x for x in graph - expected]
                 + [("only-golden",) + x for x in expected - self.graph],
                 key=str,
             )
             print("\n".join(" ".join(str(p) for p in d) for d in diff))
-        self.assertEqual(self.graph, expected)
+        self.assertEqual(graph, expected)
 
 
 if __name__ == "__main__":

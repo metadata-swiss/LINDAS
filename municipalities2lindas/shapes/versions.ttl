@@ -1,6 +1,7 @@
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX schema: <http://schema.org/>
 PREFIX vl: <https://version.link/>
+PREFIX ech: <https://ld.admin.ch/ech/71/>
 PREFIX sh: <http://www.w3.org/ns/shacl#>
 
 [
@@ -19,5 +20,8 @@ PREFIX sh: <http://www.w3.org/ns/shacl#>
     [
       sh:path vl:inVersionedIdentitySet ;
       sh:hasValue <https://ld.admin.ch/fso/register> ;
+    ],
+    [
+      sh:path ech:mutationReason ;
     ]
 ] .

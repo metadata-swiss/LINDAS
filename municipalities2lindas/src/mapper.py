@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import logging
+from functools import lru_cache
+from pathlib import Path
 from typing import Iterable, Optional, Set, Tuple, Union
 
+import rdflib
 from rdflib import XSD, Literal, Namespace, URIRef
 from rdflib.namespace import RDF
 
@@ -29,6 +32,11 @@ AGVCH = "https://register.ld.admin.ch/agvch/"
 Triple = Tuple[URIRef, URIRef, Union[URIRef, Literal]]
 
 logger = logging.getLogger(__name__)
+
+MUTATION_REASON_VOCAB = (
+    Path(__file__).resolve().parent.parent / "vocab" / "mutation-reasons.ttl"
+)
+MUTATION_REASON = ECH.mutationReason
 
 
 def lit_int(text: str) -> Literal:
@@ -587,6 +595,7 @@ def _events(out, rec, prefix, hist_key, event_class, types) -> None:
             out.add((event, VL.successor, version))
             out.add((event, VL.inVersionedIdentitySet, REG))
             out.add((version, VL.startEvent, event))
+            _add_reason(out, event, adm_mode)
 
     abo_number = rec.get(f"{prefix}AbolitionNumber")
     if (
@@ -599,6 +608,36 @@ def _events(out, rec, prefix, hist_key, event_class, types) -> None:
         out.add((event, VL.predecessor, version))
         out.add((event, VL.inVersionedIdentitySet, REG))
         out.add((version, VL.endEvent, event))
+        _add_reason(out, event, rec[f"{prefix}AbolitionMode"])
+
+
+@lru_cache(maxsize=1)
+def _mutation_reason_vocab() -> frozenset:
+    old = rdflib.NORMALIZE_LITERALS
+    rdflib.NORMALIZE_LITERALS = False
+    try:
+        g = rdflib.Graph()
+        g.parse(MUTATION_REASON_VOCAB, format="turtle")
+    finally:
+        rdflib.NORMALIZE_LITERALS = old
+    return frozenset(g)
+
+
+def mutation_reason_vocab_triples() -> Set[Triple]:
+    """The mutation-reason SKOS scheme, published with the register graph."""
+    return set(_mutation_reason_vocab())
+
+
+def _reason_concept(mode: str) -> Optional[URIRef]:
+    """Concept for a mode code, only if the scheme defines it (no dangling links)."""
+    concept = ECH[f"mutationreason/{mode.strip()}"]
+    return concept if (concept, RDF.type, SKOS.Concept) in _mutation_reason_vocab() else None
+
+
+def _add_reason(out: Set[Triple], event: URIRef, mode: Optional[str]) -> None:
+    concept = _reason_concept(mode) if mode is not None else None
+    if concept is not None:
+        out.add((event, MUTATION_REASON, concept))
 
 
 def _index(triples: Iterable[Triple]):
@@ -682,5 +721,6 @@ def build_graph(n: Nomenclature, config: MunicipalitiesConfig) -> Set[Triple]:
         register_and_version_triples(n, config)
         | identity_triples(n, config)
         | event_triples(n)
+        | mutation_reason_vocab_triples()
     )
     return base | inferred_triples(base)

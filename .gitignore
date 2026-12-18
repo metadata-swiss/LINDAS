@@ -212,6 +212,7 @@ concept2sharedDimension/src/local/test graph connection.py
 *.nt
 !municipalities2lindas/tests/fixtures/*.nt
 !municipalities2lindas/shapes/*.ttl
+!municipalities2lindas/vocab/*.ttl
 concept2sharedDimension/src/local_tests*
 concept2sharedDimension/src/debug*
 graph*.html
