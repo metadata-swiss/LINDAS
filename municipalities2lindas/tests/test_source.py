@@ -77,6 +77,20 @@ class ParseTests(unittest.TestCase):
             [m["municipalityId"] for m in n.municipalities], ["770016136", "770016137", "261"]
         )
 
+    def test_pre_1960_record_without_history_id_is_skipped(self):
+        xml = (
+            f'<eCH-0071:nomenclature xmlns:eCH-0071="{NS2}"><validFrom>2026-01-01</validFrom>'
+            "<cantons/><districts/><municipalities>"
+            "<municipality><historyMunicipalityId/><municipalityId>7700</municipalityId></municipality>"
+            "<municipality><historyMunicipalityId>13688</historyMunicipalityId>"
+            "<municipalityId>261</municipalityId></municipality>"
+            "</municipalities></eCH-0071:nomenclature>"
+        ).encode()
+        with self.assertLogs("municipalities2lindas.src.source", level="WARNING") as logs:
+            n = parse_nomenclature(xml, NS2)
+        self.assertEqual([m["municipalityId"] for m in n.municipalities], ["261"])
+        self.assertTrue(any("7700" in line for line in logs.output))
+
     def test_parse_rejects_wrong_namespace(self):
         wrong = self.xml.replace(b"eCH-0071/1", b"eCH-0071/2")
         with self.assertRaises(SourceError) as ctx:

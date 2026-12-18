@@ -22,7 +22,7 @@ Resources live under `https://ld.admin.ch/` (cantons, districts, municipalities,
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `MUNICIPALITIES_SOURCE_URL` | `https://www.agvchapp.bfs.admin.ch/file/xml/dz-b-00.04-hgv-02.zip` | Source zip. |
-| `ECH0071_VERSION` | `1.1` | `1.1` expects namespace `http://www.ech.ch/xmlns/eCH-0071/1`; `1.2.0` expects `.../eCH-0071/2`. |
+| `ECH0071_VERSION` | `1.2.0` | `1.1` expects namespace `http://www.ech.ch/xmlns/eCH-0071/1`; `1.2.0` expects `.../eCH-0071/2`. |
 | `CANTON_GEOMETRY_YEAR` | `2023` | Year in canton geometry IRIs. |
 | `MUNICIPALITY_GEOMETRY_YEAR` | `2026` | Year in municipality geometry IRIs. |
 | `GEOMETRY_YEAR_AUTODETECT` | `false` | `true` makes `build` pick the newest published geometry year per level (see below). |
@@ -92,7 +92,7 @@ Jobs share data only through artifacts, so `publish` uploads exactly the file th
 
 Each caller passes its own secrets, `GRAPHDB_USER_MUNICIPALITIES_<ENV>` and `GRAPHDB_PASSWORD_MUNICIPALITIES_<ENV>` (exposed to the job as `GRAPHDB_USER` / `GRAPHDB_PASSWORD`), separate from the i14y exporters' secrets. Each environment has its own concurrency group with no cancellation, so a run queues behind a running one and graph writes never overlap. Manual runs accept `DRY_RUN` and `ALLOW_LARGE_CHANGE`.
 
-`ECH0071_VERSION` is not set in any workflow, so the `config.py` default applies. The build job passes `GEOMETRY_YEAR_AUTODETECT`, `CANTON_GEOMETRY_YEAR` and `MUNICIPALITY_GEOMETRY_YEAR` from repo variables (shared by all environments); unset variables keep the `config.py` defaults.
+The reusable workflow sets `ECH0071_VERSION` to `1.2.0` for all jobs (the BFS zip no longer ships a `1.1` folder); the `config.py` default is `1.2.0` too. The build job passes `GEOMETRY_YEAR_AUTODETECT`, `CANTON_GEOMETRY_YEAR` and `MUNICIPALITY_GEOMETRY_YEAR` from repo variables (shared by all environments); unset variables keep the `config.py` defaults.
 
 **Step 1 rollout.** TEST, INT and PROD publish (`PUBLISH_ENABLED: true`); `DRY_RUN` on a manual run still builds and diffs only. The legacy GitLab pipeline must no longer write `fso/register` on PROD. Step 2 (eCH-0071 v1.2.0, see docs/agent/municipalities2lindas-ech0071-v1.2.0.md), which must ship before the BFS 2027-01-01 release.
 

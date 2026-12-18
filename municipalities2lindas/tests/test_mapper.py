@@ -26,7 +26,7 @@ from municipalities2lindas.src.mapper import (
     lit_str,
     register_and_version_triples,
 )
-from municipalities2lindas.src.source import parse_nomenclature
+from municipalities2lindas.src.source import PRE_1960_MUNICIPALITY_ID, parse_nomenclature
 
 FIXTURE = Path(__file__).parent / "fixtures" / "ech0071_v1_1_sample.xml"
 LD = "https://ld.admin.ch/"
@@ -118,6 +118,34 @@ class RegisterAndVersionTriplesTest(unittest.TestCase):
         )
         preds = {p for (s, p, o) in self.triples if s == URIRef(v)}
         self.assertFalse([p for p in preds if str(p).startswith(str(ECH) + "districtEntryMode")])
+
+    def test_pre_1960_register_keeps_bfs_municipality_id(self):
+        xml = (
+            f'<eCH-0071:nomenclature xmlns:eCH-0071="http://www.ech.ch/xmlns/eCH-0071/2">'
+            "<validFrom>2026-01-01</validFrom><cantons/><districts/><municipalities>"
+            "<municipality><historyMunicipalityId>16136</historyMunicipalityId>"
+            f"<municipalityId>{PRE_1960_MUNICIPALITY_ID}</municipalityId></municipality>"
+            "</municipalities></eCH-0071:nomenclature>"
+        ).encode()
+        config = make_test_config(ech0071_version="1.2.0")
+        triples = register_and_version_triples(
+            parse_nomenclature(xml, config.expected_namespace), config
+        )
+
+        def objects(s, p):
+            return {o for (s2, p2, o) in triples if s2 == URIRef(s) and p2 == p}
+
+        bfs_id = {lit_int(PRE_1960_MUNICIPALITY_ID)}
+        version = AGVCH + "municipalityversion/16136"
+        register = AGVCH + "municipality/770016136"
+        self.assertEqual(objects(version, ECH.municipalityId), bfs_id)
+        self.assertEqual(objects(version, ECH.municipality), {URIRef(register)})
+        self.assertEqual(objects(register, ECH.municipalityId), bfs_id)
+        self.assertEqual(objects(register, SCHEMA.identifier), bfs_id)
+        self.assertEqual(
+            objects(LD + "municipality/version/16136", VL.identityIdentifier),
+            {lit_int("770016136")},
+        )
 
     def test_b1_district_event_on_municipality_iri(self):
         e = LD + "municipality/changeevent/157"

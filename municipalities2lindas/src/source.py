@@ -27,6 +27,8 @@ Record = Dict[str, str]
 MIN_COUNTS = {"cantons": 26, "districts": 300, "municipalities": 5000}
 DOWNLOAD_ATTEMPTS = 3
 PRE_1960_MUNICIPALITY_ID = "7700"
+# Holds the BFS municipalityId when municipalityId was replaced by a synthetic one.
+BFS_MUNICIPALITY_ID = "bfsMunicipalityId"
 
 
 class SourceError(RuntimeError):
@@ -124,9 +126,21 @@ def _records(section: Optional[ET.Element]) -> List[Record]:
 def _disambiguate_pre_1960(municipalities: List[Record]) -> None:
     """BFS gives every municipality that only existed before 1960 the number 7700
     (see docs/agent/municipalities2lindas-ech0071-v1.2.0.md); make each one unique."""
+    kept: List[Record] = []
     for record in municipalities:
         if record.get("municipalityId") == PRE_1960_MUNICIPALITY_ID:
-            record["municipalityId"] = PRE_1960_MUNICIPALITY_ID + record["historyMunicipalityId"]
+            hist = record.get("historyMunicipalityId")
+            if hist is None:
+                logger.warning(
+                    "Skipping municipality %s without historyMunicipalityId: %s",
+                    PRE_1960_MUNICIPALITY_ID,
+                    record,
+                )
+                continue
+            record[BFS_MUNICIPALITY_ID] = PRE_1960_MUNICIPALITY_ID
+            record["municipalityId"] = PRE_1960_MUNICIPALITY_ID + hist
+        kept.append(record)
+    municipalities[:] = kept
 
 
 def parse_nomenclature(xml_bytes: bytes, expected_namespace: str) -> Nomenclature:

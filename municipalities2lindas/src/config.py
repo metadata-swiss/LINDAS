@@ -62,7 +62,7 @@ class MunicipalitiesConfig:
                 "MUNICIPALITIES_SOURCE_URL",
                 "https://www.agvchapp.bfs.admin.ch/file/xml/dz-b-00.04-hgv-02.zip",
             ),
-            ech0071_version=os.environ.get("ECH0071_VERSION", "1.1"),
+            ech0071_version=os.environ.get("ECH0071_VERSION", "1.2.0"),
             canton_geometry_year=os.environ.get("CANTON_GEOMETRY_YEAR") or "2023",
             municipality_geometry_year=os.environ.get("MUNICIPALITY_GEOMETRY_YEAR") or "2026",
             target_graph=os.environ.get("TARGET_GRAPH", "https://lindas.admin.ch/fso/register"),

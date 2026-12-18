@@ -16,7 +16,7 @@ class MunicipalitiesConfigTests(unittest.TestCase):
             config.source_url,
             "https://www.agvchapp.bfs.admin.ch/file/xml/dz-b-00.04-hgv-02.zip",
         )
-        self.assertEqual(config.ech0071_version, "1.1")
+        self.assertEqual(config.ech0071_version, "1.2.0")
         self.assertEqual(config.canton_geometry_year, "2023")
         self.assertEqual(config.municipality_geometry_year, "2026")
         self.assertEqual(config.target_graph, "https://lindas.admin.ch/fso/register")
@@ -28,7 +28,7 @@ class MunicipalitiesConfigTests(unittest.TestCase):
         self.assertFalse(config.allow_large_change)
         self.assertFalse(config.debug_local_test)
         self.assertEqual(config.user_agent, "municipalities2lindas")
-        self.assertEqual(config.expected_namespace, "http://www.ech.ch/xmlns/eCH-0071/1")
+        self.assertEqual(config.expected_namespace, "http://www.ech.ch/xmlns/eCH-0071/2")
 
     def test_env_overrides(self):
         env = {

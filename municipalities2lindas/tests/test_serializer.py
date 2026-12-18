@@ -2,6 +2,7 @@ import contextlib
 import dataclasses
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,6 +27,9 @@ class SerializerTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.tmp = Path(self._tmp.name)
+        env = mock.patch.dict(os.environ, {"ECH0071_VERSION": "1.1"})
+        env.start()
+        self.addCleanup(env.stop)
 
     def test_round_trip_preserves_lexical_forms(self):
         triples = {(S, P, lit_int("01"))}

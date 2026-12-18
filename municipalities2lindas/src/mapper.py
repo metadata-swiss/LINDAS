@@ -8,7 +8,7 @@ from rdflib import XSD, Literal, Namespace, URIRef
 from rdflib.namespace import RDF
 
 from .config import MunicipalitiesConfig
-from .source import Nomenclature, Record
+from .source import BFS_MUNICIPALITY_ID, Nomenclature, Record
 
 SCHEMA = Namespace("http://schema.org/")
 VL = Namespace("https://version.link/")
@@ -236,6 +236,11 @@ def _register_district_version(out: Set[Triple], d: Record) -> None:
     )
 
 
+def _bfs_municipality_id(m: Record) -> Optional[Literal]:
+    """The register mirrors BFS, so it carries 7700, not the synthetic identity number."""
+    return _int(m, BFS_MUNICIPALITY_ID if BFS_MUNICIPALITY_ID in m else "municipalityId")
+
+
 def _register_municipality_version(out: Set[Triple], m: Record) -> None:
     """mapping.xrm register municipality version map."""
     hist = m["historyMunicipalityId"]
@@ -254,7 +259,7 @@ def _register_municipality_version(out: Set[Triple], m: Record) -> None:
             (SCHEMA.name, _str(m, "municipalityShortName")),
             (ECH.districtHistId, _int(m, "districtHistId")),
             (ECH.cantonAbbreviation, _str(m, "cantonAbbreviation")),
-            (ECH.municipalityId, _int(m, "municipalityId")),
+            (ECH.municipalityId, _bfs_municipality_id(m)),
             (ECH.municipality, URIRef(f"{AGVCH}municipality/{mid}") if mid is not None else None),
             (ECH.municipalityStatusId, _int(m, "municipalityStatus")),
             (ECH.municipalityAdmissionNumber, _int(m, "municipalityAdmissionNumber")),
@@ -279,8 +284,8 @@ def _register_municipality(out: Set[Triple], m: Record) -> None:
         out,
         s,
         [
-            (ECH.municipalityId, _int(m, "municipalityId")),
-            (SCHEMA.identifier, _int(m, "municipalityId")),
+            (ECH.municipalityId, _bfs_municipality_id(m)),
+            (SCHEMA.identifier, _bfs_municipality_id(m)),
             (ECH.municipalityEntryModeId, _int(m, "municipalityEntryMode")),
         ],
     )

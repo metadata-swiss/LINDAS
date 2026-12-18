@@ -27,12 +27,16 @@ legacy pipeline breaks the same way if BFS drops `1.1`.
   one-off large change. An empty live graph skips the safety check
   (`diff.decide`), so a fresh TEST import needs no override.
 
-## What is not in place
+## Where the version is set
 
-No workflow sets `ECH0071_VERSION`; every run uses the `config.py` default
-`1.1`. The switch is not done until the version is set, either as an `env`
-entry in `municipalities_reusable_workflow.yml` (or a caller input) or by
-changing the default.
+`municipalities_reusable_workflow.yml` sets `ECH0071_VERSION: "1.2.0"` at
+workflow level, and the `config.py` default is `1.2.0` as well. The 2027-01-01
+BFS zip contains no `1.1` folder, so `1.1` now fails source selection.
+
+Rolling back to v1.1 or to a zip older than 2027-01-01 is not supported.
+`shapes/versions.ttl` matches the 2027 data: it closes
+`district/changeevent/157` without `vl:predecessor`, and the 2026 files (v1.1
+and v1.2.0) give that event six predecessors, so their build fails SHACL.
 
 ## Known difference v1.1 → v1.2.0 (both files valid from 2026-01-01)
 
@@ -58,8 +62,12 @@ would merge ~470 unrelated municipalities and fail SHACL (`schema:name`,
 `vl:version` max count).
 
 `source._disambiguate_pre_1960` rewrites those records to
-`7700{historyMunicipalityId}` (e.g. `770016136`) at parse time, so identity,
-register and `vl:identityIdentifier` all use the synthetic number. They are
+`7700{historyMunicipalityId}` (e.g. `770016136`) at parse time, so identity
+IRIs, register IRIs and `vl:identityIdentifier` use the synthetic number. The
+register literals `ech:municipalityId` and `schema:identifier` keep the BFS
+value 7700 (stored as `bfsMunicipalityId` on the record), because the register
+mirrors BFS. A 7700 record without `historyMunicipalityId` is skipped with a
+warning. They are
 9 digits; real numbers stop at 9760, so they cannot collide. Each such identity
 has exactly one version; BFS provides no link between versions of the same real
 municipality. The numbers are ours, not BFS's. BFS declined to reserve real numbers
@@ -100,8 +108,8 @@ so this derivation is permanent.
    if event IRIs change.
 5. Get sign-off from BFS and the consumers on the reviewed diff
    (ElCom, Zefix, SBB DiDok, BLV, BAKOM, BAFU, BFS territorial).
-6. Set `ECH0071_VERSION=1.2.0` for the workflows (see "What is not in place").
-   Without it the runs below still read v1.1.
+6. `ECH0071_VERSION=1.2.0` is set in the reusable workflow (see "Where the
+   version is set").
 7. TEST: fresh import into an empty graph; INT: dry run, then real run. Use
    `ALLOW_LARGE_CHANGE=true` for the one-off run only.
 8. PROD cutover: set `PUBLISH_ENABLED: true` and pass credentials in
