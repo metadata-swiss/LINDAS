@@ -84,6 +84,23 @@ class LindasClient:
                 years.append(int(match.group(1)))
         return max(years) if years else None
 
+    def fetch_version_geometries(self) -> dict[str, str]:
+        """Return the live historyMunicipalityId -> version geometry links."""
+        prefix = "https://ld.admin.ch/municipality/version/"
+        response = self._query(
+            f"SELECT ?v ?g WHERE {{ GRAPH <{self.config.target_graph}> {{ "
+            f"?v <http://www.opengis.net/ont/geosparql#hasGeometry> ?g "
+            f'FILTER(STRSTARTS(STR(?v), "{prefix}")) }} }}',
+            "application/sparql-results+json",
+        )
+        try:
+            return {
+                b["v"]["value"].removeprefix(prefix): b["g"]["value"]
+                for b in response.json()["results"]["bindings"]
+            }
+        except (ValueError, KeyError, TypeError) as exc:
+            raise GeometryLookupError(f"unreadable SPARQL result: {exc!r}") from exc
+
     def replace_graph(self, nt_path: Path) -> None:
         url = self.config.lindas_update_url
         if not url or "graphdb" not in url:

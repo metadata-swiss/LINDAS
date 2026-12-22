@@ -17,7 +17,7 @@ class MunicipalitiesConfigTests(unittest.TestCase):
             "https://www.agvchapp.bfs.admin.ch/file/xml/dz-b-00.04-hgv-02.zip",
         )
         self.assertEqual(config.ech0071_version, "1.2.0")
-        self.assertEqual(config.canton_geometry_year, "2023")
+        self.assertEqual(config.canton_geometry_year, "2026")
         self.assertEqual(config.municipality_geometry_year, "2026")
         self.assertEqual(config.target_graph, "https://lindas.admin.ch/fso/register")
         self.assertEqual(config.lindas_query_url, "https://lindas.admin.ch/query")

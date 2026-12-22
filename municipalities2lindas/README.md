@@ -23,7 +23,7 @@ Resources live under `https://ld.admin.ch/` (cantons, districts, municipalities,
 | --- | --- | --- |
 | `MUNICIPALITIES_SOURCE_URL` | `https://www.agvchapp.bfs.admin.ch/file/xml/dz-b-00.04-hgv-02.zip` | Source zip. |
 | `ECH0071_VERSION` | `1.2.0` | `1.1` expects namespace `http://www.ech.ch/xmlns/eCH-0071/1`; `1.2.0` expects `.../eCH-0071/2`. |
-| `CANTON_GEOMETRY_YEAR` | `2023` | Year in canton geometry IRIs. |
+| `CANTON_GEOMETRY_YEAR` | `2026` | Year in canton geometry IRIs. |
 | `MUNICIPALITY_GEOMETRY_YEAR` | `2026` | Year in municipality geometry IRIs. |
 | `GEOMETRY_YEAR_AUTODETECT` | `false` | `true` makes `build` pick the newest published geometry year per level (see below). |
 | `TARGET_GRAPH` | `https://lindas.admin.ch/fso/register` | Graph that is replaced. In CI, set the optional `TARGET_GRAPH` input in the caller workflow's `with:` block. |
@@ -37,6 +37,10 @@ Resources live under `https://ld.admin.ch/` (cantons, districts, municipalities,
 ### Geometry year auto-detection
 
 With `GEOMETRY_YEAR_AUTODETECT=true` (off by default and in every workflow today), `build` probes `geo.ld.admin.ch` and uses the newest published geometry year for cantons and municipalities, instead of the configured years. If the probe fails or finds nothing, the year already in the live graph is kept, even when it is below the configured one, so an outage never changes the graph. Fallbacks, logging, validation and rollback: [docs/agent/municipalities2lindas-geometry-years.md](../docs/agent/municipalities2lindas-geometry-years.md).
+
+### Version geometries
+
+`build` links every municipality version to swisstopo's latest generalised shape for it, looked up at `geo.ld.admin.ch` and in the live graph. Details and fallbacks: [docs/agent/municipalities2lindas-geometry-years.md](../docs/agent/municipalities2lindas-geometry-years.md#version-geometries).
 
 ### Schedule
 
@@ -67,14 +71,14 @@ LINDAS_QUERY_URL=https://lindas.admin.ch/query python -m municipalities2lindas.s
 
 Run from the repo root. Without the path flags, `build` writes `municipalities.nt`, `source_info.json` and `shacl_report.ttl` (and `--download-dir` defaults to `.`, so `source.zip` too) to the current directory, and `diff` reads and writes there. `--shapes-dir` overrides `shapes/`.
 
-`build --source-file <zip-or-xml>` uses a local zip or a bare eCH-0071 `.xml` instead of downloading. `build --skip-count-check` disables the `MIN_COUNTS` plausibility floor in `source.py`, for small fixtures only.
+`build --source-file <zip-or-xml>` uses a local zip or a bare eCH-0071 `.xml` instead of downloading. `build --skip-count-check` disables the `MIN_COUNTS` plausibility floor in `source.py`, for small fixtures only. `build --skip-version-geometries` skips the version geometry lookup, for offline runs; publishing such output removes the links.
 
 Neither command writes to LINDAS. Publishing is `python -m municipalities2lindas.src.lindas municipalities.nt`, which the publish job runs (needs `LINDAS_UPDATE_URL` and credentials).
 
 Tests (from the repo root):
 
 ```bash
-python -m unittest municipalities2lindas.tests.test_config municipalities2lindas.tests.test_source municipalities2lindas.tests.test_mapper municipalities2lindas.tests.test_descriptions municipalities2lindas.tests.test_serializer municipalities2lindas.tests.test_lindas municipalities2lindas.tests.test_diff municipalities2lindas.tests.test_checks municipalities2lindas.tests.test_schedule municipalities2lindas.tests.test_geometry municipalities2lindas.tests.test_geometry_build
+python -m unittest municipalities2lindas.tests.test_config municipalities2lindas.tests.test_source municipalities2lindas.tests.test_mapper municipalities2lindas.tests.test_descriptions municipalities2lindas.tests.test_serializer municipalities2lindas.tests.test_lindas municipalities2lindas.tests.test_diff municipalities2lindas.tests.test_checks municipalities2lindas.tests.test_schedule municipalities2lindas.tests.test_geometry municipalities2lindas.tests.test_geometry_build municipalities2lindas.tests.test_version_geometry
 ```
 
 ## GitHub Actions

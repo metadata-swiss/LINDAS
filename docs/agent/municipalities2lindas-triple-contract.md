@@ -306,6 +306,13 @@ Deliberately not in the legacy pipeline; the golden file stays legacy-only and
 - `shapes/versions.ttl` allows the property on the closed shape of
   `district/changeevent/157`.
 
+### Version geometries (#1156)
+
+Each LD municipality version gets `geo:hasGeometry` to swisstopo's latest
+`municipalityversion` geometry, if there is one. The legacy output has no
+geometry on versions. See
+[municipalities2lindas-geometry-years.md](municipalities2lindas-geometry-years.md#version-geometries).
+
 ### Change event descriptions (#1147)
 
 - `E schema.ld.admin.ch/changeEventDescription <E/description>` for every change
@@ -314,7 +321,8 @@ Deliberately not in the legacy pipeline; the golden file stays legacy-only and
   with the event number (1000 for initial recordings; Visualize sorts by it).
 - The text depends on the abolition and admission modes of all versions sharing
   the event number, and on how many there are on each side. The rules are in
-  `municipalities2lindas/src/descriptions.py`. An event no rule fits gets no
+  `municipalities2lindas/src/descriptions.py`. An event no rule fits, or
+  whose text would have a blank name or canton abbreviation, gets no
   description and a `::warning::` in the build.
 - District names are the long names as published by BFS.
 - `shapes/versions.ttl` allows the link on `district/changeevent/157`.
@@ -375,12 +383,15 @@ otherwise the case is built in the unit-test fixture.
     abolition number also appears as an admission number. Normally the two sides
     merge, so the abolition event inherits the date and the class from the
     successor's admission.
-- **B7.** Canton geometry year is fixed at 2023; municipality geometry year is 2026.
-  - *Example:* canton 1 links to `…/canton/geometry-g1/1:2023`; municipality 261
+- **B7.** Geometry years are fixed by config: 2026 for cantons and municipalities.
+  The legacy pipeline still uses 2023 for cantons (changed here by #1156).
+  - *Example:* canton 1 links to `…/canton/geometry-g1/1:2026`; municipality 261
     links to `…/municipality/geometry-g1/261:2026`. The years are changed
     through `CANTON_GEOMETRY_YEAR` and `MUNICIPALITY_GEOMETRY_YEAR`.
     The opt-in flag `GEOMETRY_YEAR_AUTODETECT` can pick them instead; see
     [municipalities2lindas-geometry-years.md](municipalities2lindas-geometry-years.md).
+    Unlike the legacy pipeline, a number first admitted after 1 January of the
+    geometry year gets no link.
 - **B8.** `vl:version` from an identity links only the current version (or the
   deprecated pick), not the history.
   - *Example:* `municipalityId` 3514 (Schmitten (GR)) has versions 10007, 14153

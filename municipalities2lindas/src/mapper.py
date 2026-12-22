@@ -417,10 +417,24 @@ def _municipality_identity(
     return s
 
 
+def _first_admissions(municipalities: Iterable[Record]) -> dict:
+    first: dict = {}
+    for m in municipalities:
+        if "municipalityId" in m and "municipalityAdmissionDate" in m:
+            date = _day(m["municipalityAdmissionDate"])
+            mid = m["municipalityId"]
+            first[mid] = min(date, first.get(mid, date))
+    return first
+
+
 def _current_municipalities(
     out: Set[Triple], municipalities: Iterable[Record], district_ids: dict, config
 ) -> None:
     """Identity-Municipality.rq"""
+    municipalities = list(municipalities)
+    first_admission = _first_admissions(municipalities)
+    # The boundary set of a year shows 1 January, so it lacks numbers created later.
+    geometry_date = f"{config.municipality_geometry_year}-01-01"
     for m in municipalities:
         if (
             _is_current(m, "municipality")
@@ -439,7 +453,7 @@ def _current_municipalities(
         ):
             typ = MUNICIPALITY_TYPES[m["municipalityEntryMode"]]
             s = _municipality_identity(out, m, district_ids, typ, deprecated=False)
-            if BFS_MUNICIPALITY_ID in m:
+            if BFS_MUNICIPALITY_ID in m or first_admission[m["municipalityId"]] > geometry_date:
                 continue
             out.add(
                 (
@@ -684,7 +698,7 @@ def description_triples(n: Nomenclature) -> Set[Triple]:
         for event, (old, new, number) in sides.items():
             texts = describe(level, old, new)
             if texts is None:
-                logger.warning("::warning::no description rule for change event %s", event)
+                logger.warning("::warning::no description rule or missing name for change event %s", event)
                 continue
             description = URIRef(f"{event}/description")
             out.add((event, CH.changeEventDescription, description))

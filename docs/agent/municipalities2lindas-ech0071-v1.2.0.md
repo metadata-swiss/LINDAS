@@ -99,7 +99,7 @@ this derivation is permanent.
   alters IRIs that consumers reference (see
   [municipalities2lindas-triple-contract.md](municipalities2lindas-triple-contract.md)).
 - The geometry years are config, not derived from the data
-  (`CANTON_GEOMETRY_YEAR` 2023, `MUNICIPALITY_GEOMETRY_YEAR` 2026, quirk B7).
+  (`CANTON_GEOMETRY_YEAR` 2026, `MUNICIPALITY_GEOMETRY_YEAR` 2026, quirk B7).
   Decide them deliberately; changing them rewrites every `geo:hasGeometry` IRI.
 - `MIN_COUNTS` in `source.py` (26 / 300 / 5000) were set for v1.1. With history
   from 1848 the real counts are higher; keep the bounds a plausibility floor,

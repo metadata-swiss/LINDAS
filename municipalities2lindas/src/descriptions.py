@@ -249,11 +249,12 @@ def _reassignment(before: Party, after: Party) -> Texts:
             "it": f"Cambiamento di distretto di {x}: da {a} a {b}",
             "en": f"District change of {x}: from {a} to {b}",
         }
+    # Another district entry of the same name, e.g. with a new district number.
     return {
-        "de": f"Bezirks-/Kantonswechsel von {x}",
-        "fr": f"Changement de district/canton {_fr_de(x)}",
-        "it": f"Cambiamento di distretto/cantone di {x}",
-        "en": f"District/canton change of {x}",
+        "de": f"Bezirkswechsel von {x} (Bezirksname unverändert: {a})",
+        "fr": f"Changement de district {_fr_de(x)} (nom du district inchangé : {a})",
+        "it": f"Cambiamento di distretto di {x} (nome del distretto invariato: {a})",
+        "en": f"District change of {x} (district name unchanged: {a})",
     }
 
 
@@ -275,11 +276,30 @@ def _district_renaming(before: Party, after: Party) -> Texts:
     return texts
 
 
+def _lacks_value(level: str, old: List[Party], new: List[Party]) -> bool:
+    """Whether a text would have a blank where a name or abbreviation belongs."""
+    if not all(x.name for x in old + new):
+        return True
+    if level == DISTRICT or len(old) != 1 or len(new) != 1:
+        return False
+    before, after, mode = old[0], new[0], new[0].mode
+    if mode == "24" and before.canton != after.canton:
+        return not (before.canton and after.canton)
+    if mode == "24":
+        return not (before.district and after.district)
+    # an unchanged district is left out of the renaming text
+    if mode == "22" and before.district != after.district:
+        return not (before.district and after.district)
+    return False
+
+
 def describe(level: str, old: List[Party], new: List[Party]) -> Optional[Texts]:
-    """Texts by language for one event, or None if no rule fits.
+    """Texts by language for one event, or None if no rule fits or a value is blank.
 
     `old` are the versions the event abolishes, `new` the ones it admits.
     """
+    if _lacks_value(level, old, new):
+        return None
     abolished = {x.mode for x in old}
     admitted = {x.mode for x in new}
     modes = (abolished, admitted)

@@ -116,7 +116,7 @@ class MunicipalityTextTest(unittest.TestCase):
         self.assertEqual(got["de"], "Kantonswechsel von Le Bémont (JU) von BE zu JU")
         self.assertEqual(got["en"], "Canton change of Le Bémont (JU) from BE to JU")
 
-    def test_district_change_names_districts_only_if_they_differ(self):
+    def test_district_change_with_and_without_a_new_district_name(self):
         def change(a, b):
             return text(
                 [p("Wil", "24", canton="SG", district=a)],
@@ -124,8 +124,15 @@ class MunicipalityTextTest(unittest.TestCase):
             )
 
         self.assertEqual(change("Bezirk A", "Bezirk B")["de"], "Bezirkswechsel von Wil: von Bezirk A zu Bezirk B")
-        self.assertEqual(change("Bezirk A", "Bezirk A")["de"], "Bezirks-/Kantonswechsel von Wil")
-        self.assertEqual(change("Bezirk A", "Bezirk A")["en"], "District/canton change of Wil")
+        self.assertEqual(
+            change("Bezirk A", "Bezirk A"),
+            {
+                "de": "Bezirkswechsel von Wil (Bezirksname unverändert: Bezirk A)",
+                "fr": "Changement de district de Wil (nom du district inchangé : Bezirk A)",
+                "it": "Cambiamento di distretto di Wil (nome del distretto invariato: Bezirk A)",
+                "en": "District change of Wil (district name unchanged: Bezirk A)",
+            },
+        )
 
     def test_french_contracts_to_before_a_district(self):
         got = text(
@@ -199,6 +206,22 @@ class DistrictTextTest(unittest.TestCase):
             DISTRICT,
         )
         self.assertEqual(got["de"], "Kantonswechsel von District de Delémont von BE zu JU")
+
+
+class MissingNameTest(unittest.TestCase):
+    def test_blank_version_name_gives_no_text(self):
+        self.assertIsNone(text([], [p("", "20")]))
+        self.assertIsNone(text([p("", "29"), p("B", "29")], [p("C", "21")]))
+
+    def test_blank_district_or_canton_gives_no_text(self):
+        for mode, field in (("24", "district"), ("22", "district"), ("24", "canton")):
+            with self.subTest(mode=mode, field=field):
+                old, new = p("A", mode, **{field: ""}), p("A", mode, **{field: "X"})
+                self.assertIsNone(text([old], [new]))
+                self.assertIsNone(text([new], [old]))
+
+    def test_unused_blank_district_does_not_matter(self):
+        self.assertIsNotNone(text([p("A", "23")], [p("B", "23")]))
 
 
 class NoRuleTest(unittest.TestCase):

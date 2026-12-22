@@ -75,13 +75,14 @@ class SerializerTest(unittest.TestCase):
             encoding="utf-8",
         )
         code = main([
-            "build", "--source-file", str(FIXTURE), "--output", str(out),
+            "build", "--skip-version-geometries", "--source-file", str(FIXTURE), "--output", str(out),
             "--source-info", str(info), "--skip-count-check",
             "--shapes-dir", str(trivial_shapes), "--shacl-report", str(self.tmp / "r.ttl"),
         ])
         self.assertEqual(code, 0)
-        nomenclature, _ = load_source(FIXTURE, make_test_config())
-        self.assertEqual(read_ntriples(out), build_graph(nomenclature, make_test_config()))
+        config = dataclasses.replace(make_test_config(), canton_geometry_year="2026")
+        nomenclature, _ = load_source(FIXTURE, config)
+        self.assertEqual(read_ntriples(out), build_graph(nomenclature, config))
         self.assertEqual(json.loads(info.read_text(encoding="utf-8"))["valid_from"], "2026-01-01")
 
     def test_build_cli_tolerates_unparseable_valid_from(self):
@@ -95,7 +96,7 @@ class SerializerTest(unittest.TestCase):
         )
         with mock.patch("municipalities2lindas.src.main.is_stale", side_effect=ValueError("bad")):
             code = main([
-                "build", "--source-file", str(FIXTURE), "--output", str(out),
+                "build", "--skip-version-geometries", "--source-file", str(FIXTURE), "--output", str(out),
                 "--source-info", str(self.tmp / "i.json"), "--skip-count-check",
                 "--shapes-dir", str(trivial_shapes), "--shacl-report", str(self.tmp / "r.ttl"),
             ])
@@ -111,7 +112,7 @@ class SerializerTest(unittest.TestCase):
         with mock.patch("municipalities2lindas.src.main.load_source", return_value=(broken, None)), \
                 contextlib.redirect_stdout(buffer):
             code = main([
-                "build", "--source-file", str(FIXTURE), "--output", str(self.tmp / "m.nt"),
+                "build", "--skip-version-geometries", "--source-file", str(FIXTURE), "--output", str(self.tmp / "m.nt"),
                 "--skip-count-check",
             ])
         self.assertEqual(code, 1)
@@ -120,7 +121,7 @@ class SerializerTest(unittest.TestCase):
     def test_build_cli_reports_source_error(self):
         bad = self.tmp / "bad.zip"
         bad.write_bytes(b"<html>nope</html>")
-        code = main(["build", "--source-file", str(bad), "--output", str(self.tmp / "o.nt"),
+        code = main(["build", "--skip-version-geometries", "--source-file", str(bad), "--output", str(self.tmp / "o.nt"),
                      "--source-info", str(self.tmp / "i.json")])
         self.assertEqual(code, 1)
 

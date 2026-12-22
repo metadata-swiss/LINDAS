@@ -302,6 +302,39 @@ class IdentityEdgeCasesTest(unittest.TestCase):
         rec.update(over)
         return rec
 
+    def geometry(self, *municipalities):
+        return {o for (p, o) in self.identity(*municipalities) if p == GEO.hasGeometry}
+
+    def test_number_new_after_the_geometry_year_has_no_geometry(self):
+        rec = self.muni("2", municipalityAdmissionDate="2027-01-01")
+        self.assertEqual(self.geometry(rec), set())
+        self.assertIn((RDF.type, SCHEMA.DefinedTerm), self.identity(rec))
+
+    def test_number_new_on_the_geometry_years_first_day_has_geometry(self):
+        rec = self.muni("2", municipalityAdmissionDate="2026-01-01")
+        self.assertEqual(len(self.geometry(rec)), 1)
+
+    def test_new_version_of_an_existing_number_keeps_geometry(self):
+        old = self.muni(
+            "1",
+            municipalityAbolitionNumber="5",
+            municipalityAbolitionMode="26",
+            municipalityAbolitionDate="2026-12-31",
+        )
+        new = self.muni("2", municipalityAdmissionDate="2027-01-01")
+        self.assertEqual(len(self.geometry(old, new)), 1)
+
+    def test_new_number_changed_again_still_has_no_geometry(self):
+        first = self.muni(
+            "1",
+            municipalityAdmissionDate="2027-01-01",
+            municipalityAbolitionNumber="5",
+            municipalityAbolitionMode="24",
+            municipalityAbolitionDate="2027-05-31",
+        )
+        second = self.muni("2", municipalityAdmissionDate="2027-06-01")
+        self.assertEqual(self.geometry(first, second), set())
+
     def test_abolished_with_current_version_is_not_deprecated(self):
         old = self.muni(
             "1",
