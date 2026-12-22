@@ -15,7 +15,7 @@ holds one geometry per boundary and year:
 - canton: `https://geo.ld.admin.ch/boundaries/canton/geometry-g1/{cantonId}:{year}`
 - municipality: `https://geo.ld.admin.ch/boundaries/municipality/geometry-g1/{municipalityId}:{year}`
 
-The years are plain config (defaults 2023 and 2026), not derived from the
+The years are plain config (both default to 2026), not derived from the
 source data, unless `GEOMETRY_YEAR_AUTODETECT` is on (see below). Normally the
 pipeline does not check that the target IRIs exist; with the flag on it
 probes only two reference IRIs (canton Bern, city of Bern), not every emitted
@@ -23,6 +23,12 @@ one. A spot
 check (2026-11) resolved canton 1 for 2023/2024 and municipality 261 for
 2025/2026; a year that does not exist returns 404. Not checked: every emitted
 id, in particular abolished municipalities against a recent year.
+
+A municipality whose number first appears after 1 January of the geometry year
+gets no link: that year's boundary set cannot contain it (e.g. Clairval, 718,
+new on 2027-01-01, returned 404 for 2025-2027 on 2026-12-22). The link appears
+once the year moves on. A merger that keeps an existing number still links, to
+the boundary as of the geometry year.
 
 ## When and who
 
@@ -35,17 +41,14 @@ these IRIs. Change a year when:
 
 - `geo.ld.admin.ch` publishes a newer boundary set and the register should link
   to it (municipalities change with mergers, roughly every one or two years).
-- Moving to eCH-0071 v1.2.0 (step 2), where the years must be decided
-  deliberately.
 - Emitted geometry IRIs start returning 404.
 
 Rules:
 
 - A change rewrites every `geo:hasGeometry` triple. Roll it out on TEST/INT
   first and review the diff.
-- Keep it out of the v1.2.0 switch commit, like any other quirk fix.
-- Until step 2 the legacy pipeline is the PROD writer. Changing a year only in
-  this port makes the two writers disagree.
+- Keep it out of a source version switch, like any other quirk fix.
+- This pipeline is the PROD writer.
 - Canton and municipality years are independent. Check both whenever one moves.
 
 ## Auto-detection (opt-in)
@@ -90,12 +93,39 @@ Not covered:
   have no geometry in any year 2020-2026 and stay dangling links, as in the
   live graph today.
 - A year change still rewrites every `geo:hasGeometry` triple, so the rules
-  above apply: TEST/INT first, review the diff, and the legacy pipeline stays
-  the PROD writer until step 2.
+  above apply: TEST/INT first and review the diff.
+
+## Version geometries
+
+Each `municipality/version/{historyMunicipalityId}` gets one `geo:hasGeometry`
+link to
+`https://geo.ld.admin.ch/boundaries/municipalityversion/geometry/{historyMunicipalityId}:{date}`
+(#1156). swisstopo publishes these from the BFS time series since 1850. No year
+setting applies: `build` asks the geo.ld.admin.ch SPARQL endpoint which
+geometries exist and takes the latest date per version. The date cannot be
+derived from BFS data. Code: `municipalities2lindas/src/version_geometry.py`.
+
+- A version swisstopo has no geometry for gets no link. A local build on
+  2026-12-22 (source valid from 2027-01-01) linked 6315 versions and missed 29:
+  17 lasting one day, 8 starting in 2027, 4 ending in 1849.
+- Live links of versions no longer in the source are ignored: they are neither
+  kept nor counted.
+- A version with a live link that is missing from swisstopo's answer keeps that
+  link, and a `::warning::` counts them.
+- If the lookup fails, returns fewer than 5000 geometries, or covers fewer than
+  95% of the versions that have a live link, the live links are kept and a
+  `::warning::` is logged.
+- If the live links cannot be read, the build fails, whatever swisstopo
+  answered: a partial answer could not be detected. An empty graph is not a
+  failure.
+- Links are therefore never removed because swisstopo stops answering for a
+  version; a deliberate withdrawal needs a manual removal from the graph.
+- `source_info.json` reports `version_geometries` (source, linked, missing).
 
 ## History in the legacy pipeline
 
-The legacy GitLab `main-graphdb` pipeline is the source of the defaults.
+The legacy GitLab `main-graphdb` pipeline is the source of the municipality default.
+The canton default was moved from its 2023 to 2026 (#1156).
 
 Municipality year, set in the BIND of the Identity-Municipality SPARQL
 CONSTRUCT:
@@ -116,8 +146,9 @@ Canton year, set in the XRM mapping and the CARML file generated from it:
 | --- | --- | --- | --- |
 | 2022-12-07 | 254b661 | Michael Luggen | Introduced at 2022 (first register version) |
 | 2023-08-22 | 5595505 | Adrian Gschwend | 2022 to 2023, same commit that added the municipality geo links |
+| 2026-12-22 | #1156 | Thomas Meyhack | 2023 to 2026, in this port only |
 
-The canton year has not moved since. It lives in a different file than the
-municipality year, so the later municipality bumps (SPARQL only) may simply
-have missed it. The two were last in step in August 2023. Whether 2023 is
-still the right canton year is open.
+The legacy canton year never moved past 2023. It lives in a different file than
+the municipality year, so the later municipality bumps (SPARQL only) may simply
+have missed it. This port moved to 2026 because Moutier changed from Bern to
+Jura on 2026-01-01, which the 2023 canton shapes do not show.

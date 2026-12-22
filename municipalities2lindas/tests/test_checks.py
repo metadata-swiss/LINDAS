@@ -84,7 +84,7 @@ class ChecksTest(unittest.TestCase):
         buffer = io.StringIO()
         with redirect_stdout(buffer):
             code = main([
-                "build", "--source-file", str(FIXTURE), "--output", str(out),
+                "build", "--skip-version-geometries", "--source-file", str(FIXTURE), "--output", str(out),
                 "--source-info", str(self.tmp / "i.json"), "--skip-count-check",
                 "--shapes-dir", str(self.shapes),
                 "--shacl-report", str(self.tmp / "report.ttl"),
@@ -103,7 +103,7 @@ class ChecksTest(unittest.TestCase):
         buffer = io.StringIO()
         with redirect_stdout(buffer):
             code = main([
-                "build", "--source-file", str(FIXTURE), "--output", str(out),
+                "build", "--skip-version-geometries", "--source-file", str(FIXTURE), "--output", str(out),
                 "--source-info", str(self.tmp / "i.json"), "--skip-count-check",
                 "--shapes-dir", str(self.shapes),
                 "--shacl-report", str(self.tmp / "report.ttl"),

@@ -10,7 +10,7 @@ Synchronizes public [i14y](https://www.i14y.admin.ch/) metadata (graph `https://
 
 - `concept2sharedDimension/` — i14y CodeList concepts → LINDAS (`src/main.py`, `src/versioning/{config,core,processor,utils}.py`).
 - `dataset2lindas/` — i14y DCAT datasets (+ SHACL structures) → LINDAS (`src/{api,config,mapper,synchronizer,turtle_writer,main}.py`).
-- `municipalities2lindas/` — BFS eCH-0071 municipality list → `fso/register`, full replace (`src/`, `shapes/`, `tests/`).
+- `municipalities2lindas/` — BFS eCH-0071 municipality list → `fso/register`, full replace (`src/`, `shapes/`, `vocab/`, `tests/`).
 - `.github/workflows/` — reusable and per-environment (TEST/INT/PROD) sync workflows. `prod_*` workflows (no `graphdb` in the name) target the legacy Stardog PROD.
 - `docs/agent/` — agent reference docs (conventions, municipalities design and contract).
 - `CPSV_mapping/`, `DCAT_mapping/` — legacy standalone scripts, not part of the automated sync.
@@ -26,7 +26,7 @@ python3 -m venv ~/.venvs/lindas && ~/.venvs/lindas/bin/pip install -r requiremen
 # so `discover -t .` fails — name modules instead:
 python -m unittest dataset2lindas.tests.test_api dataset2lindas.tests.test_mapper dataset2lindas.tests.test_synchronizer
 python -m unittest concept2sharedDimension.tests.test_catalog_metadata concept2sharedDimension.tests.test_vocabulary_protection
-python -m unittest municipalities2lindas.tests.test_config municipalities2lindas.tests.test_source municipalities2lindas.tests.test_mapper municipalities2lindas.tests.test_descriptions municipalities2lindas.tests.test_serializer municipalities2lindas.tests.test_lindas municipalities2lindas.tests.test_diff municipalities2lindas.tests.test_checks municipalities2lindas.tests.test_schedule municipalities2lindas.tests.test_geometry municipalities2lindas.tests.test_geometry_build
+python -m unittest municipalities2lindas.tests.test_config municipalities2lindas.tests.test_source municipalities2lindas.tests.test_mapper municipalities2lindas.tests.test_descriptions municipalities2lindas.tests.test_serializer municipalities2lindas.tests.test_lindas municipalities2lindas.tests.test_diff municipalities2lindas.tests.test_checks municipalities2lindas.tests.test_schedule municipalities2lindas.tests.test_geometry municipalities2lindas.tests.test_geometry_build municipalities2lindas.tests.test_version_geometry
 python -m unittest dataset2lindas.tests.test_synchronizer.<TestClass>.<test_name>   # single test
 
 # Generate a Turtle batch locally (uploads nothing; keep LINDAS_UPDATE_URL unset — with it set, a concept batch deletes changed concepts from LINDAS)
@@ -54,7 +54,7 @@ Key design points that span files:
 - Turtle is streamed per dataset (`DatasetStreamingTurtleWriter`) — never hold the full batch graph in memory.
 - TEST has extra full-lifecycle workflows (clear → import all → delete all → assert empty graph) that share a concurrency group with the TEST incremental workflow.
 
-`municipalities2lindas` does not use that model. Per run (`municipalities_reusable_workflow.yml`, TEST/INT/PROD callers): a schedule gate (repo variables `MUNICIPALITIES_SCHEDULE_<ENV>`) → build from the BFS zip + SHACL check against `shapes/` and `known_violations.json` → diff against the live graph, aborting if more than `MAX_REMOVED_RATIO` would be removed → one atomic GraphDB `PUT` of the whole `fso/register` graph, then a count check. Output must stay triple-identical to the legacy pipeline (quirks B1-B6 are marked `# legacy-parity: B<n>`; see the spec in `docs/agent/municipalities2lindas-triple-contract.md`). PROD publishes like TEST and INT, each with its own GRAPHDB_*_MUNICIPALITIES_<ENV> secrets.
+`municipalities2lindas` does not use that model. Per run (`municipalities_reusable_workflow.yml`, TEST/INT/PROD callers): a schedule gate (repo variables `MUNICIPALITIES_SCHEDULE_<ENV>`) → build from the BFS zip, link each municipality version to its swisstopo geometry (queried at build time) + SHACL check against `shapes/` and `known_violations.json` → diff against the live graph, aborting if more than `MAX_REMOVED_RATIO` would be removed → one atomic GraphDB `PUT` of the whole `fso/register` graph, then a count check. Apart from the deliberate extensions in the triple contract, output must stay triple-identical to the legacy pipeline (quirks B1-B6 are marked `# legacy-parity: B<n>`; see the spec in `docs/agent/municipalities2lindas-triple-contract.md`). PROD publishes like TEST and INT, each with its own GRAPHDB_*_MUNICIPALITIES_<ENV> secrets.
 
 `SPARQL_EXAMPLES.md` and `stardog_queries_examples.ipynb` hold queries for inspecting the graph.
 
@@ -72,6 +72,6 @@ Key design points that span files:
 
 - Before creating a documentation file or adding to a `CLAUDE.md`, read `docs/agent/documentation-conventions.md`.
 - When working on the municipalities pipeline, read `docs/agent/municipalities2lindas-design.md`.
-- When switching the municipalities source to eCH-0071 v1.2.0, read `docs/agent/municipalities2lindas-ech0071-v1.2.0.md`.
+- When changing ECH0071_VERSION or investigating v1.1 vs v1.2.0 differences, read `docs/agent/municipalities2lindas-ech0071-v1.2.0.md`.
 - When changing CANTON_GEOMETRY_YEAR, MUNICIPALITY_GEOMETRY_YEAR or GEOMETRY_YEAR_AUTODETECT, read `docs/agent/municipalities2lindas-geometry-years.md`.
 - When changing how a package decides to write to LINDAS, or before running an exporter against a real endpoint, read `docs/agent/lindas-update-url.md`.

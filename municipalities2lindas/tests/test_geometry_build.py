@@ -11,7 +11,6 @@ from municipalities2lindas.src.geometry import GeometryYearError, ResolvedYears
 from municipalities2lindas.src.main import main
 
 FIXTURE = Path(__file__).parent / "fixtures" / "ech0071_v1_1_sample.xml"
-CANTON_2023 = "geometry-g1/1:2023>"
 CANTON_2026 = "geometry-g1/1:2026>"
 RESOLVER = "municipalities2lindas.src.main.resolve_geometry_years"
 
@@ -37,7 +36,7 @@ class GeometryBuildTest(unittest.TestCase):
         buffer = io.StringIO()
         with patch.dict(os.environ, {"ECH0071_VERSION": "1.1", **env}, clear=True), redirect_stdout(buffer):
             code = main([
-                "build", "--source-file", str(FIXTURE), "--output", str(self.out),
+                "build", "--skip-version-geometries", "--source-file", str(FIXTURE), "--output", str(self.out),
                 "--source-info", str(self.info), "--skip-count-check",
                 "--shapes-dir", str(self.shapes),
                 "--shacl-report", str(self.tmp / "report.ttl"),
@@ -50,7 +49,7 @@ class GeometryBuildTest(unittest.TestCase):
             self._build({})
         resolver.assert_not_called()
         nt = self.out.read_text(encoding="utf-8")
-        self.assertIn(CANTON_2023, nt)
+        self.assertIn(CANTON_2026, nt)
         self.assertIn("municipality/geometry-g1/1:2026>", nt)
         self.assertNotIn("geometry_years", json.loads(self.info.read_text(encoding="utf-8")))
 
@@ -76,7 +75,7 @@ class GeometryBuildTest(unittest.TestCase):
         env = {"GEOMETRY_YEAR_AUTODETECT": "true", "CANTON_GEOMETRY_YEAR": "2023a"}
         with patch.dict(os.environ, {"ECH0071_VERSION": "1.1", **env}, clear=True), redirect_stdout(buffer):
             code = main([
-                "build", "--source-file", str(FIXTURE), "--output", str(self.out),
+                "build", "--skip-version-geometries", "--source-file", str(FIXTURE), "--output", str(self.out),
                 "--source-info", str(self.info), "--skip-count-check",
                 "--shapes-dir", str(self.shapes),
                 "--shacl-report", str(self.tmp / "report.ttl"),
@@ -92,7 +91,7 @@ class GeometryBuildTest(unittest.TestCase):
         with patch(RESOLVER, side_effect=GeometryYearError("canton: both failed")), \
                 patch.dict(os.environ, {"ECH0071_VERSION": "1.1", **env}, clear=True), redirect_stdout(buffer):
             code = main([
-                "build", "--source-file", str(FIXTURE), "--output", str(self.out),
+                "build", "--skip-version-geometries", "--source-file", str(FIXTURE), "--output", str(self.out),
                 "--source-info", str(self.info), "--skip-count-check",
                 "--shapes-dir", str(self.shapes),
                 "--shacl-report", str(self.tmp / "report.ttl"),

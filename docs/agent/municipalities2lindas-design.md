@@ -3,7 +3,7 @@
 Why the package looks the way it does. Behaviour and config are in
 `municipalities2lindas/README.md`; the triple contract is in
 [municipalities2lindas-triple-contract.md](municipalities2lindas-triple-contract.md);
-the next migration is in
+the eCH-0071 v1.2.0 migration is in
 [municipalities2lindas-ech0071-v1.2.0.md](municipalities2lindas-ech0071-v1.2.0.md).
 
 ## Why it exists
@@ -36,8 +36,9 @@ this repo as GitHub Actions.
   `?context=<graph>` is one transaction. Not the i14y frozen-manifest model:
   one download, passed between jobs as an artifact.
 - **Literals use the raw XML text with `normalize=False`.** rdflib's default
-  normalisation rewrites lexical forms and breaks byte parity. Records keep raw
-  `.text` (no strip, no int conversion); an empty element counts as missing.
+  normalisation rewrites lexical forms and breaks byte parity. Records keep the
+  text, whitespace-stripped (no int or date conversion); an empty element counts
+  as missing.
 - **Mapper stage order matters.** Register/version triples (CARML equivalent),
   then identities/events from the *parsed records only* (the legacy CONSTRUCTs
   read only CARML output), then inference to a fixpoint over everything
@@ -74,7 +75,7 @@ The build fails on any violation not in `shapes/known_violations.json`.
 
 | Shape | Handling |
 | --- | --- |
-| `VersionLink.ttl` | Unchanged. One known violation: `district/111` has two `vl:version` and two names (quirk B2). |
+| `VersionLink.ttl` | Unchanged. Known violations: `district/111` has two `vl:version` and two names (quirk B2), and the xone violation on `district/changeevent/157` (next row). |
 | `Specialized.ttl`, `identities.ttl` | Unchanged; conform. |
 | `versions.ttl` | Updated from the legacy copy, which was stale: `district/changeevent/157` is the admission of district Moutier on 2026-01-01 (successor `district/version/10321`, `validFrom` allowed, no predecessors). The 2026 file wrongly gave it the six Neuchâtel districts abolished in 2017 as predecessors; the 2027 delivery moved them to `district/changeevent/156` (confirmed by BFS as a deliberate correction). Moutier's admission mode changed 24 to 21 because 24 is reserved for moving a whole district, so 157 has no predecessor by design; this one `VersionLink.ttl` xone violation is baselined in `known_violations.json`. The closed-shape check stays; it is the only guard that no eCH-0071 register triples land on district event IRIs (quirk B1). |
 | legacy `sameAs.ttl` | Not copied; nothing produces `owl:sameAs`, it always failed. |
@@ -103,7 +104,7 @@ consciously, never added to the baseline just to go green.
   same XML as tiebreaker (`npm run to-file` with CARML service, Jena and EYE).
 - Tests must not need network, Node or Java.
 
-## Rollout state (step 1)
+## Rollout state
 
 TEST, INT and PROD publish. Each caller passes its own secrets,
 `GRAPHDB_USER_MUNICIPALITIES_<ENV>` / `GRAPHDB_PASSWORD_MUNICIPALITIES_<ENV>`: the

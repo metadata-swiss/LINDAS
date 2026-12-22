@@ -25,6 +25,12 @@ from .lindas import LindasClient
 from .mapper import build_graph
 from .serializer import read_ntriples, write_ntriples
 from .source import SourceError, check_counts, download_zip, is_stale, load_source
+from .version_geometry import (
+    VersionGeometryError,
+    generated_versions,
+    resolve_version_geometries,
+    version_geometry_triples,
+)
 
 
 def _build(args: argparse.Namespace) -> int:
@@ -68,6 +74,27 @@ def _build(args: argparse.Namespace) -> int:
     except KeyError as error:
         print(f"ERROR: source record is missing required field {error}")
         return 1
+    version_geometries = None
+    if not args.skip_version_geometries:
+        versions = generated_versions(triples)
+        try:
+            resolved_versions = resolve_version_geometries(config, versions)
+        except VersionGeometryError as error:
+            print(f"ERROR: cannot determine version geometries: {error}")
+            return 1
+        for line in resolved_versions.log:
+            print(line)
+        links = version_geometry_triples(versions, resolved_versions.links)
+        triples |= links
+        version_geometries = {
+            "source": resolved_versions.source,
+            "linked": len(links),
+            "missing": len(versions) - len(links),
+        }
+        print(
+            f"::notice::version geometries: {len(links)} linked, "
+            f"{len(versions) - len(links)} missing ({resolved_versions.source})"
+        )
     shapes_dir = Path(args.shapes_dir)
     violations, report = validate_triples(triples, shapes_dir)
     report.serialize(destination=args.shacl_report, format="turtle")
@@ -87,6 +114,8 @@ def _build(args: argparse.Namespace) -> int:
     source_info = info.to_json()
     if geometry_years is not None:
         source_info["geometry_years"] = geometry_years
+    if version_geometries is not None:
+        source_info["version_geometries"] = version_geometries
     Path(args.source_info).write_text(json.dumps(source_info, indent=2), encoding="utf-8")
     print(f"valid_from={info.valid_from} triples={count} sha256={info.sha256}")
     today = datetime.now(timezone.utc).date()
@@ -140,6 +169,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     build.add_argument("--shacl-report", default="shacl_report.ttl")
     build.add_argument("--shapes-dir", default=str(SHAPES_DIR))
     build.add_argument("--skip-count-check", action="store_true")
+    build.add_argument("--skip-version-geometries", action="store_true")
     build.set_defaults(func=_build)
     diff = sub.add_parser("diff", help="Compare generated N-Triples with the live LINDAS graph")
     diff.add_argument("--input", default="municipalities.nt")
