@@ -8,8 +8,9 @@ running an exporter against a real endpoint.
 
 The endpoint the exporters write to: uploads, deletions and graph replacement. It is the
 only switch between "build Turtle" and "modify a live store". Reading is separate and uses
-`LINDAS_QUERY_URL`, which defaults to TEST, so a local run can compare against LINDAS
-without being able to change it.
+`LINDAS_QUERY_URL`, so a local run can compare against LINDAS without being able to change
+it. Its default differs: TEST for concepts, **PROD** (`https://lindas.admin.ch/query`) for
+datasets and municipalities.
 
 ## Why it is empty by default
 

@@ -5,7 +5,9 @@ specification the mapper implements; the checked-in fixture
 `municipalities2lindas/tests/fixtures/ech0071_v1_1_sample_expected.nt` is the
 executable form of it. Origin: the legacy GitLab pipeline `fso-ech_0071-ld`,
 branch `main-graphdb`, HEAD 8173fb7 (CARML mapping, 10 SPARQL CONSTRUCTs, 3 N3
-rule files). Live PROD parity was proven: 347,070 triples, 0 added, 0 removed.
+rule files). Live PROD parity was proven at cutover: 347,070 triples, 0 added, 0
+removed. The output has since been extended deliberately (#1131, #1147, #1156,
+pre-1960 identities).
 
 Quirks B1-B6 are marked `# legacy-parity: B<n>` in `mapper.py`; `grep -rn
 legacy-parity municipalities2lindas/src` lists them. B7 is the two geometry-year
@@ -86,6 +88,10 @@ canton identity.
 - `schema:validThrough date(municipalityAbolitionDate)`
 - `gn:featureCode gn:A.ADM3`
 - `vl:inVersionedIdentitySet REG`
+
+For synthetic pre-1960 ids the register IRIs use the synthetic number, while
+`ech:municipalityId` and `schema:identifier` keep the BFS value 7700 (see
+`municipalities2lindas-ech0071-v1.2.0.md`).
 
 **Register canton**: `<https://register.ld.admin.ch/agvch/canton/{cantonId}>`
 
@@ -170,8 +176,8 @@ Definitions:
 - `districtIdOf(districtHistId)` joins through the district versions.
 
 **Current municipality identity** (`Identity-Municipality.rq`). For each current
-municipality version `v` whose entry mode maps to `munType` and whose
-`districtHistId` resolves:
+municipality version `v` whose entry mode maps to `munType`, whose `districtHistId` resolves
+and which has a short name, admission date and history id:
 
 `<…/municipality/{municipalityId}>`
 
@@ -183,7 +189,8 @@ municipality version `v` whose entry mode maps to `munType` and whose
 - `schema:identifier int(municipalityId)`
 - `schema:name {municipalityShortName}`
 - `schema:isPartOf <https://ld.admin.ch/district/{districtIdOf}>`
-- `geo:hasGeometry <https://geo.ld.admin.ch/boundaries/municipality/geometry-g1/{municipalityId}:{MUNICIPALITY_GEOMETRY_YEAR}>`
+- `geo:hasGeometry <https://geo.ld.admin.ch/boundaries/municipality/geometry-g1/{municipalityId}:{MUNICIPALITY_GEOMETRY_YEAR}>`,
+  omitted for synthetic pre-1960 ids and for numbers first admitted after 1 January of that year
 - `prov:hadPrimarySource <register municipalityversion of v>`
 - `prov:hadPrimarySource <https://geo.ld.admin.ch/boundaries/municipality/{municipalityId}>`,
   omitted for synthetic pre-1960 ids (see `municipalities2lindas-ech0071-v1.2.0.md`)
@@ -193,8 +200,8 @@ municipality version `v` whose entry mode maps to `munType` and whose
 - Applies to `municipalityId`s that have no current version and at least one
   version with abolition mode 29.
 - Take the version(s) with abolition mode 29 whose abolition date equals the
-  maximum mode-29 abolition date for that id, with entry mode in 11/12/13 and
-  a `districtHistId` that resolves.
+  maximum mode-29 abolition date for that id, with entry mode in 11/12/13, an
+  abolition number, a short name and a `districtHistId` that resolves.
 - The subquery's max is grouped only by id, so compute it the same way: across
   all mode-29 versions of the id that have an entry mode.
 - Not legacy: a synthetic pre-1960 id has one version, which qualifies whatever
@@ -302,7 +309,9 @@ Deliberately not in the legacy pipeline; the golden file stays legacy-only and
   Codes missing from the scheme add nothing, so links never dangle.
 - The scheme `https://ld.admin.ch/ech/71/mutationreason` and its concepts, loaded
   from `municipalities2lindas/vocab/mutation-reasons.ttl`, are part of the graph.
-  Labels: de/fr from the v1.1 description; the code sets match the v1.2.0 XSD.
+  Labels: de/fr from the v1.1 description, it/en our own translations; the code
+  sets match the v1.2.0 XSD. The scheme is still a **draft** (IRIs and namespace
+  provisional) and is published on every environment.
 - `shapes/versions.ttl` allows the property on the closed shape of
   `district/changeevent/157`.
 
@@ -322,7 +331,7 @@ geometry on versions. See
 - The text depends on the abolition and admission modes of all versions sharing
   the event number, and on how many there are on each side. The rules are in
   `municipalities2lindas/src/descriptions.py`. An event no rule fits, or
-  whose text would have a blank name or canton abbreviation, gets no
+  whose text would have a blank name, district name or canton abbreviation, gets no
   description and a `::warning::` in the build.
 - District names are the long names as published by BFS.
 - `shapes/versions.ttl` allows the link on `district/changeevent/157`.
@@ -331,7 +340,8 @@ geometry on versions. See
 
 ## B. Legacy quirks kept for parity
 
-Each quirk is a legacy bug reproduced on purpose so output stays triple-identical.
+Each quirk is a legacy bug reproduced on purpose. Apart from the deliberate
+extensions above, output stays triple-identical.
 Examples are from the v1.1 source (validFrom 2026-01-01) where one exists;
 otherwise the case is built in the unit-test fixture.
 
@@ -375,7 +385,7 @@ otherwise the case is built in the unit-test fixture.
     1991-01-01) gets plain `vl:ChangeEvent`. Mode 22 occurs 6 times for
     districts and 47 times for municipalities.
 - **B6.** Admission mode 25 gets no start event; abolition-only events have no
-  date and no `ch:*ChangeEvent` type.
+  date and no `ch:*ChangeEvent` type (they do get `ech:mutationReason`).
   - *Effect:* no `vl:startEvent` for a mode-25 version. An abolition number
     that matches no admission number yields an event with only `vl:ChangeEvent`,
     `vl:predecessor` and `vl:inVersionedIdentitySet`.

@@ -1,31 +1,11 @@
-# municipalities2lindas: moving to eCH-0071 v1.2.0 (step 2)
+# municipalities2lindas: eCH-0071 v1.2.0
 
-Step 1 reproduces the legacy output from the eCH-0071 **v1.1** file. Step 2
-makes v1.2.0 the source and the new pipeline the PROD writer.
+**Done:** v1.2.0 is the source and this pipeline is the PROD writer. This file
+keeps what the switch from v1.1 changed in the data, and what is still open.
 
-**Deadline:** v1.2.0 must be the source before the BFS release of 2027-01-01.
-That zip may drop the `1.1` folder (the folder is named `1.1  (last update)`),
-and the 2027 mutations must reach LINDAS. If `1.1` is still present, the
-deadline is soft. A missing `1.1` folder fails the run with a message pointing
-here (`source.select_member`).
-
-The deadline is about the source version, not about which pipeline writes PROD.
-The PROD cutover (checklist item 8) does not depend on `ECH0071_VERSION` and may
-happen earlier on v1.1: step 1 output is triple-identical to legacy, so that
-cutover is a no-op diff. Doing it first separates the writer switch from the
-large v1.2.0 data change. Whatever the order, never run both writers, and the
-legacy pipeline breaks the same way if BFS drops `1.1`.
-
-## What is already in place
-
-- `ECH0071_VERSION=1.2.0` is accepted (`config.ECH0071_NAMESPACES`), expecting
-  namespace `http://www.ech.ch/xmlns/eCH-0071/2` (v1.1: `.../eCH-0071/1`).
-- `source.select_member` takes the zip folder equal to the version or starting
-  with `<version> ` (the v1.1 folder is literally `1.1  (last update)`, two
-  spaces). Check the real v1.2.0 folder name in the zip before relying on it.
-- `main diff` + safety check + `ALLOW_LARGE_CHANGE` exist for exactly this
-  one-off large change. An empty live graph skips the safety check
-  (`diff.decide`), so a fresh TEST import needs no override.
+The parser accepts `1.1` (namespace `http://www.ech.ch/xmlns/eCH-0071/1`) and
+`1.2.0` (`.../eCH-0071/2`). `source.select_member` takes the zip folder equal to
+the version or starting with `<version> `.
 
 ## Where the version is set
 
@@ -87,48 +67,16 @@ The numbers are ours, not BFS's. BFS declined to reserve real numbers (the
 cantonal number ranges have no room and renumbering is out of the question), so
 this derivation is permanent.
 
-## Do not assume
+## Keep in mind
 
-- The v1.2.0 XML element names/structure equal v1.1. Diff the XSDs first and
-  extend `source._records` / `mapper.py` only where they differ. The parser
-  keeps every child as raw text keyed by tag, so new fields are carried but
-  unmapped until the mapper uses them.
-- Quirks B1-B8 still apply. They are legacy bugs kept for IRI/triple stability.
-  v1.2.0 data may make some moot (e.g. B2 on `district/111`) or newly visible.
-  Do not "fix" any of them in the same change as the version switch; each fix
-  alters IRIs that consumers reference (see
+- Quirks B1-B8 still apply. Do not fix one together with a source version change;
+  each fix alters IRIs that consumers reference (see
   [municipalities2lindas-triple-contract.md](municipalities2lindas-triple-contract.md)).
-- The geometry years are config, not derived from the data
-  (`CANTON_GEOMETRY_YEAR` 2026, `MUNICIPALITY_GEOMETRY_YEAR` 2026, quirk B7).
-  Decide them deliberately; changing them rewrites every `geo:hasGeometry` IRI.
-- `MIN_COUNTS` in `source.py` (26 / 300 / 5000) were set for v1.1. With history
-  from 1848 the real counts are higher; keep the bounds a plausibility floor,
-  not a mirror of the data.
+- The geometry years are not derived from the source data; see
+  [municipalities2lindas-geometry-years.md](municipalities2lindas-geometry-years.md).
+- `MIN_COUNTS` in `source.py` (26 / 300 / 5000) were set for v1.1. Keep the
+  bounds a plausibility floor, not a mirror of the data.
 
-## Checklist
+## Open
 
-1. Obtain the v1.2.0 zip folder/XML and its XSD; diff against v1.1.
-2. Add a v1.2.0 fixture (small, hand-made, same shape as the v1.1 sample) and a
-   hand-written expected `.nt`; keep the v1.1 fixture and tests green so both
-   versions stay supported.
-3. Run `build` with `ECH0071_VERSION=1.2.0`, then `diff` against the live PROD
-   graph. Read `municipalities_diff.json` (`removed_by_predicate`, examples)
-   and classify every difference against the list above. Anything unexplained
-   is a bug, not data.
-4. Re-run SHACL. Decide each new violation consciously; update
-   `shapes/known_violations.json` (with a reason) or fix the cause. If B2 goes
-   away, remove its baseline entry. Revisit the closed shape in `versions.ttl`
-   if event IRIs change.
-5. Get sign-off from BFS and the consumers on the reviewed diff
-   (ElCom, Zefix, SBB DiDok, BLV, BAKOM, BAFU, BFS territorial).
-6. `ECH0071_VERSION=1.2.0` is set in the reusable workflow (see "Where the
-   version is set").
-7. TEST: fresh import into an empty graph; INT: dry run, then real run. Use
-   `ALLOW_LARGE_CHANGE=true` for the one-off run only.
-8. PROD cutover: set `PUBLISH_ENABLED: true` and pass credentials in
-   `municipalities_graphdb_prod.yml`, remove the "excluded for PROD" condition
-   in the `publish` job of `municipalities_reusable_workflow.yml`, confirm
-   write access to `fso/register`, then have BAR switch the legacy GitLab
-   pipeline off. Never run both writers.
-9. Update `municipalities2lindas/README.md` (default version, rollout text) and
-   propose the matching `CLAUDE.md` edit to a human.
+- There is no v1.2.0 test fixture or expected `.nt`; only the v1.1 ones exist.

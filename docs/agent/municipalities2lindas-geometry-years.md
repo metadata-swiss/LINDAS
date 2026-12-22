@@ -41,17 +41,14 @@ these IRIs. Change a year when:
 
 - `geo.ld.admin.ch` publishes a newer boundary set and the register should link
   to it (municipalities change with mergers, roughly every one or two years).
-- Moving to eCH-0071 v1.2.0 (step 2), where the years must be decided
-  deliberately.
 - Emitted geometry IRIs start returning 404.
 
 Rules:
 
 - A change rewrites every `geo:hasGeometry` triple. Roll it out on TEST/INT
   first and review the diff.
-- Keep it out of the v1.2.0 switch commit, like any other quirk fix.
-- Until step 2 the legacy pipeline is the PROD writer. Changing a year only in
-  this port makes the two writers disagree.
+- Keep it out of a source version switch, like any other quirk fix.
+- This pipeline is the PROD writer.
 - Canton and municipality years are independent. Check both whenever one moves.
 
 ## Auto-detection (opt-in)
@@ -96,8 +93,7 @@ Not covered:
   have no geometry in any year 2020-2026 and stay dangling links, as in the
   live graph today.
 - A year change still rewrites every `geo:hasGeometry` triple, so the rules
-  above apply: TEST/INT first, review the diff, and the legacy pipeline stays
-  the PROD writer until step 2.
+  above apply: TEST/INT first and review the diff.
 
 ## Version geometries
 
@@ -128,7 +124,8 @@ derived from BFS data. Code: `municipalities2lindas/src/version_geometry.py`.
 
 ## History in the legacy pipeline
 
-The legacy GitLab `main-graphdb` pipeline is the source of the defaults.
+The legacy GitLab `main-graphdb` pipeline is the source of the municipality default.
+The canton default was moved from its 2023 to 2026 (#1156).
 
 Municipality year, set in the BIND of the Identity-Municipality SPARQL
 CONSTRUCT:

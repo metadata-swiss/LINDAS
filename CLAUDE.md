@@ -10,7 +10,7 @@ Synchronizes public [i14y](https://www.i14y.admin.ch/) metadata (graph `https://
 
 - `concept2sharedDimension/` — i14y CodeList concepts → LINDAS (`src/main.py`, `src/versioning/{config,core,processor,utils}.py`).
 - `dataset2lindas/` — i14y DCAT datasets (+ SHACL structures) → LINDAS (`src/{api,config,mapper,synchronizer,turtle_writer,main}.py`).
-- `municipalities2lindas/` — BFS eCH-0071 municipality list → `fso/register`, full replace (`src/`, `shapes/`, `tests/`).
+- `municipalities2lindas/` — BFS eCH-0071 municipality list → `fso/register`, full replace (`src/`, `shapes/`, `vocab/`, `tests/`).
 - `.github/workflows/` — reusable and per-environment (TEST/INT/PROD) sync workflows. `prod_*` workflows (no `graphdb` in the name) target the legacy Stardog PROD.
 - `docs/agent/` — agent reference docs (conventions, municipalities design and contract).
 - `CPSV_mapping/`, `DCAT_mapping/` — legacy standalone scripts, not part of the automated sync.
@@ -72,6 +72,6 @@ Key design points that span files:
 
 - Before creating a documentation file or adding to a `CLAUDE.md`, read `docs/agent/documentation-conventions.md`.
 - When working on the municipalities pipeline, read `docs/agent/municipalities2lindas-design.md`.
-- When switching the municipalities source to eCH-0071 v1.2.0, read `docs/agent/municipalities2lindas-ech0071-v1.2.0.md`.
+- When changing ECH0071_VERSION or investigating v1.1 vs v1.2.0 differences, read `docs/agent/municipalities2lindas-ech0071-v1.2.0.md`.
 - When changing CANTON_GEOMETRY_YEAR, MUNICIPALITY_GEOMETRY_YEAR or GEOMETRY_YEAR_AUTODETECT, read `docs/agent/municipalities2lindas-geometry-years.md`.
 - When changing how a package decides to write to LINDAS, or before running an exporter against a real endpoint, read `docs/agent/lindas-update-url.md`.
