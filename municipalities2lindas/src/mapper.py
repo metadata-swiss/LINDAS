@@ -12,6 +12,7 @@ from rdflib import XSD, Literal, Namespace, URIRef
 from rdflib.namespace import RDF
 
 from .config import MunicipalitiesConfig
+from .descriptions import DISTRICT, MUNICIPALITY, Party, describe
 from .source import BFS_MUNICIPALITY_ID, Nomenclature, Record
 
 SCHEMA = Namespace("http://schema.org/")
@@ -491,9 +492,9 @@ def _deprecated_municipalities(
             # legacy-parity: B3, B4
             typ = MUNICIPALITY_TYPES[m["municipalityEntryMode"]]
             _municipality_identity(out, m, district_ids, typ, deprecated=True)
-        elif BFS_MUNICIPALITY_ID in m:
+        elif BFS_MUNICIPALITY_ID in m and not _is_current(m, "municipality"):
             # Its version still links to this identity, which stays empty.
-            logger.warning("Pre-1960 municipality %s gets no identity: %s", mid, m)
+            logger.warning("::warning::Pre-1960 municipality %s gets no identity: %s", mid, m)
 
 
 def _district_identity(out: Set[Triple], d: Record, deprecated: bool) -> None:
@@ -640,6 +641,59 @@ def _add_reason(out: Set[Triple], event: URIRef, mode: Optional[str]) -> None:
         out.add((event, MUTATION_REASON, concept))
 
 
+def description_triples(n: Nomenclature) -> Set[Triple]:
+    """A text per change event, built from all versions sharing its number."""
+    events = {s for s, _, o in event_triples(n) if o == VL.ChangeEvent}
+    cantons = {c["cantonId"]: c.get("cantonAbbreviation", "") for c in n.cantons}
+    districts = {d["districtHistId"]: d.get("districtLongName", "") for d in n.districts}
+
+    def municipality(m: Record, mode: str) -> Party:
+        return Party(
+            name=m.get("municipalityLongName", ""),
+            mode=mode,
+            entry_mode=m.get("municipalityEntryMode", ""),
+            canton=m.get("cantonAbbreviation", ""),
+            district=districts.get(m.get("districtHistId"), ""),
+            number=m.get("municipalityId", ""),
+        )
+
+    def district(d: Record, mode: str) -> Party:
+        return Party(
+            name=d.get("districtLongName", ""),
+            mode=mode,
+            canton=cantons.get(d.get("cantonId"), ""),
+        )
+
+    out: Set[Triple] = set()
+    for level, records, hist_key, party in (
+        (MUNICIPALITY, n.municipalities, "historyMunicipalityId", municipality),
+        (DISTRICT, n.districts, "districtHistId", district),
+    ):
+        sides: dict = {}
+        for rec in records:
+            for index, kind in enumerate(("Abolition", "Admission")):
+                number = rec.get(f"{level}{kind}Number")
+                mode = rec.get(f"{level}{kind}Mode")
+                if number is None or mode is None or hist_key not in rec:
+                    continue
+                key = f"{number}_{rec[hist_key]}" if mode == "20" else number
+                event = URIRef(f"{LD}{level}/changeevent/{key}")
+                if event in events:
+                    # initial recordings all carry BFS number 1000, which sorts them first
+                    sides.setdefault(event, ([], [], number))[index].append(party(rec, mode))
+        for event, (old, new, number) in sides.items():
+            texts = describe(level, old, new)
+            if texts is None:
+                logger.warning("::warning::no description rule for change event %s", event)
+                continue
+            description = URIRef(f"{event}/description")
+            out.add((event, CH.changeEventDescription, description))
+            out.add((description, SCHEMA.identifier, lit_int(number)))
+            for lang, text in texts.items():
+                out.add((description, SCHEMA.name, Literal(text, lang=lang)))
+    return out
+
+
 def _index(triples: Iterable[Triple]):
     by_sp: dict = {}
     for s, p, o in triples:
@@ -722,5 +776,6 @@ def build_graph(n: Nomenclature, config: MunicipalitiesConfig) -> Set[Triple]:
         | identity_triples(n, config)
         | event_triples(n)
         | mutation_reason_vocab_triples()
+        | description_triples(n)
     )
     return base | inferred_triples(base)

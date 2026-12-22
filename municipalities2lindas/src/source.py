@@ -97,10 +97,15 @@ def select_member(zf: zipfile.ZipFile, version: str) -> str:
         ):
             candidates.append(name)
     if not candidates:
+        hint = (
+            " (v1.1 folder dropped by BFS? switch ECH0071_VERSION to 1.2.0 - "
+            "see docs/agent/municipalities2lindas-ech0071-v1.2.0.md)"
+            if version == "1.1"
+            else ""
+        )
         raise SourceError(
             f"No eCH0071_*.xml under a '{version}' folder in the zip; "
-            f"check ECH0071_VERSION (folders found: {sorted(folders)}) "
-            "(v1.1 folder dropped by BFS? switch ECH0071_VERSION to 1.2.0 - see docs/agent/municipalities2lindas-ech0071-v1.2.0.md)"
+            f"check ECH0071_VERSION (folders found: {sorted(folders)}){hint}"
         )
     if len(candidates) > 1:
         raise SourceError(f"Ambiguous source: {len(candidates)} members match: {sorted(candidates)}")
@@ -132,7 +137,7 @@ def _disambiguate_pre_1960(municipalities: List[Record]) -> None:
         if record.get("municipalityId") == PRE_1960_MUNICIPALITY_ID:
             if hist is None:
                 logger.warning(
-                    "Skipping municipality %s without historyMunicipalityId: %s",
+                    "::warning::Skipping municipality %s without historyMunicipalityId: %s",
                     PRE_1960_MUNICIPALITY_ID,
                     record,
                 )

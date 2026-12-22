@@ -10,8 +10,8 @@
 # Code sets verified against eCH-0071-2-0.xsd (v1.2.0): admissionModeType
 # 20,21,22,23,24,26,27; abolitionMode 22,23,24,26,27,29,30. The XSD carries no
 # labels: de from the German and fr from the French edition (assets 18484929 /
-# 18484930) of the v1.1 description; it/en are still missing. IRIs and the scheme namespace are
-# provisional until it is clear who owns the list.
+# 18484930) of the v1.1 description. The it and en prefLabels are our own translations, not
+# BFS wording. IRIs and the scheme namespace are provisional until it is clear who owns the list.
 
 <https://ld.admin.ch/ech/71/mutationreason>
     a skos:ConceptScheme ;
@@ -28,6 +28,8 @@ mr:20 a skos:Concept ; skos:inScheme <https://ld.admin.ch/ech/71/mutationreason>
     skos:notation "20"^^xsd:integer ;
     skos:prefLabel "Ersterfassung Gemeinde/Bezirk"@de ;
     skos:prefLabel "Première saisie commune/district"@fr ;
+    skos:prefLabel "Prima registrazione comune/distretto"@it ;
+    skos:prefLabel "Initial recording of municipality/district"@en ;
     skos:altLabel "1re saisie COM/DIST"@fr ;
     skos:altLabel "Ersterfassung GDE/BEZ"@de ;
     skos:note "Nur als Art der Aufnahme; Mutationsnummer 1000."@de .
@@ -36,6 +38,8 @@ mr:21 a skos:Concept ; skos:inScheme <https://ld.admin.ch/ech/71/mutationreason>
     skos:notation "21"^^xsd:integer ;
     skos:prefLabel "Neugründung Gemeinde/Bezirk"@de ;
     skos:prefLabel "Création commune/district"@fr ;
+    skos:prefLabel "Costituzione comune/distretto"@it ;
+    skos:prefLabel "Creation of municipality/district"@en ;
     skos:altLabel "Création COM/DIST"@fr ;
     skos:altLabel "Neugründung GDE/BEZ"@de ;
     skos:note "Nur als Art der Aufnahme."@de .
@@ -44,6 +48,8 @@ mr:22 a skos:Concept ; skos:inScheme <https://ld.admin.ch/ech/71/mutationreason>
     skos:notation "22"^^xsd:integer ;
     skos:prefLabel "Namensänderung Bezirk"@de ;
     skos:prefLabel "Changement de nom du district"@fr ;
+    skos:prefLabel "Cambiamento di nome del distretto"@it ;
+    skos:prefLabel "District name change"@en ;
     skos:altLabel "Changement de nom DIST"@fr ;
     skos:altLabel "Namensänderung BEZ"@de ;
     skos:note "Kommt in den Daten auch bei Gemeinden vor (47 Versionen, v1.2.0)."@de .
@@ -52,6 +58,8 @@ mr:23 a skos:Concept ; skos:inScheme <https://ld.admin.ch/ech/71/mutationreason>
     skos:notation "23"^^xsd:integer ;
     skos:prefLabel "Namensänderung Gemeinde"@de ;
     skos:prefLabel "Changement de nom de la commune"@fr ;
+    skos:prefLabel "Cambiamento di nome del comune"@it ;
+    skos:prefLabel "Municipality name change"@en ;
     skos:altLabel "Changement de nom COM"@fr ;
     skos:altLabel "Namensänderung GDE"@de .
 
@@ -59,6 +67,8 @@ mr:24 a skos:Concept ; skos:inScheme <https://ld.admin.ch/ech/71/mutationreason>
     skos:notation "24"^^xsd:integer ;
     skos:prefLabel "Neue Bezirks-/Kantonszuteilung"@de ;
     skos:prefLabel "Rattachement à un autre district/canton"@fr ;
+    skos:prefLabel "Attribuzione a un altro distretto/cantone"@it ;
+    skos:prefLabel "Reassignment to another district/canton"@en ;
     skos:altLabel "Nouveau DIST/CT"@fr ;
     skos:altLabel "Neuer BEZ/KT"@de .
 
@@ -66,6 +76,8 @@ mr:26 a skos:Concept ; skos:inScheme <https://ld.admin.ch/ech/71/mutationreason>
     skos:notation "26"^^xsd:integer ;
     skos:prefLabel "Gebietsänderung Gemeinde"@de ;
     skos:prefLabel "Modification du territoire de la commune"@fr ;
+    skos:prefLabel "Modifica del territorio comunale"@it ;
+    skos:prefLabel "Change of municipality territory"@en ;
     skos:altLabel "Modification du territoire COM"@fr ;
     skos:altLabel "Gebietsänderung GDE"@de .
 
@@ -73,6 +85,8 @@ mr:27 a skos:Concept ; skos:inScheme <https://ld.admin.ch/ech/71/mutationreason>
     skos:notation "27"^^xsd:integer ;
     skos:prefLabel "Formale Neunummerierung Gemeinde/Bezirk"@de ;
     skos:prefLabel "Renumérotation formelle de la commune/du district"@fr ;
+    skos:prefLabel "Rinumerazione formale del comune/distretto"@it ;
+    skos:prefLabel "Formal renumbering of municipality/district"@en ;
     skos:altLabel "Renumérotation COM/DIST"@fr ;
     skos:altLabel "Neunummerierung GDE/BEZ"@de .
 
@@ -80,6 +94,8 @@ mr:29 a skos:Concept ; skos:inScheme <https://ld.admin.ch/ech/71/mutationreason>
     skos:notation "29"^^xsd:integer ;
     skos:prefLabel "Aufhebung Gemeinde/Bezirk"@de ;
     skos:prefLabel "Radiation commune/district"@fr ;
+    skos:prefLabel "Soppressione comune/distretto"@it ;
+    skos:prefLabel "Abolition of municipality/district"@en ;
     skos:altLabel "Radiation COM/DIST"@fr ;
     skos:altLabel "Aufhebung GDE/BEZ"@de ;
     skos:note "Nur als Art der Aufhebung."@de .
@@ -88,4 +104,6 @@ mr:30 a skos:Concept ; skos:inScheme <https://ld.admin.ch/ech/71/mutationreason>
     skos:notation "30"^^xsd:integer ;
     skos:prefLabel "Mutation annulliert"@de ;
     skos:prefLabel "Annulation de la mutation"@fr ;
+    skos:prefLabel "Annullamento della mutazione"@it ;
+    skos:prefLabel "Mutation cancelled"@en ;
     skos:note "Nur als Art der Aufhebung; im Datenbestand v1.2.0 nicht vorhanden."@de .

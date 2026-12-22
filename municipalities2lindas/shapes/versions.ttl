@@ -23,5 +23,8 @@ PREFIX sh: <http://www.w3.org/ns/shacl#>
     ],
     [
       sh:path ech:mutationReason ;
+    ],
+    [
+      sh:path <https://schema.ld.admin.ch/changeEventDescription> ;
     ]
 ] .
