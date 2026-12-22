@@ -89,7 +89,8 @@ class ParseTests(unittest.TestCase):
         with self.assertLogs("municipalities2lindas.src.source", level="WARNING") as logs:
             n = parse_nomenclature(xml, NS2)
         self.assertEqual([m["municipalityId"] for m in n.municipalities], ["261"])
-        self.assertTrue(any("7700" in line for line in logs.output))
+        messages = [r.getMessage() for r in logs.records]
+        self.assertTrue(any(m.startswith("::warning::") and "7700" in m for m in messages))
 
     def test_parse_rejects_municipality_without_history_id(self):
         xml = (
@@ -124,6 +125,13 @@ class SelectMemberTests(unittest.TestCase):
             select_member(make_zip(self.B), "1.1")
         self.assertIn("ECH0071_VERSION", str(ctx.exception))
         self.assertIn("1.2.0", str(ctx.exception))
+
+    def test_select_member_suggests_switching_only_from_1_1(self):
+        for version, present, expected in (("1.1", self.B, True), ("1.2.0", self.A, False)):
+            with self.subTest(version=version):
+                with self.assertRaises(SourceError) as ctx:
+                    select_member(make_zip(present), version)
+                self.assertEqual("switch ECH0071_VERSION" in str(ctx.exception), expected)
 
     def test_select_member_ambiguous(self):
         zf = make_zip(self.A, "y.20250101/1.1/eCH0071_250101.xml")

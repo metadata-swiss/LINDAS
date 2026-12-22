@@ -15,7 +15,7 @@ It is a Python port of the legacy GitLab `main-graphdb` pipeline (CARML + SPARQL
 
 ## RDF model
 
-Resources live under `https://ld.admin.ch/` (cantons, districts, municipalities, their versions, change events and identities). The complete triple contract and the legacy quirks kept on purpose for parity (B1-B8) are in [docs/agent/municipalities2lindas-triple-contract.md](../docs/agent/municipalities2lindas-triple-contract.md); design rationale is in [docs/agent/municipalities2lindas-design.md](../docs/agent/municipalities2lindas-design.md). Quirks in the code are marked `# legacy-parity: B<n>`.
+Resources live under `https://ld.admin.ch/` (cantons, districts, municipalities, their versions, change events and identities). Each change event has a description in de, fr, it and en; an event that no text rule fits is reported as a warning in the build. The complete triple contract and the legacy quirks kept on purpose for parity (B1-B8) are in [docs/agent/municipalities2lindas-triple-contract.md](../docs/agent/municipalities2lindas-triple-contract.md); design rationale is in [docs/agent/municipalities2lindas-design.md](../docs/agent/municipalities2lindas-design.md). Quirks in the code are marked `# legacy-parity: B<n>`.
 
 ## Configuration
 
@@ -74,7 +74,7 @@ Neither command writes to LINDAS. Publishing is `python -m municipalities2lindas
 Tests (from the repo root):
 
 ```bash
-python -m unittest municipalities2lindas.tests.test_config municipalities2lindas.tests.test_source municipalities2lindas.tests.test_mapper municipalities2lindas.tests.test_serializer municipalities2lindas.tests.test_lindas municipalities2lindas.tests.test_diff municipalities2lindas.tests.test_checks municipalities2lindas.tests.test_schedule municipalities2lindas.tests.test_geometry municipalities2lindas.tests.test_geometry_build
+python -m unittest municipalities2lindas.tests.test_config municipalities2lindas.tests.test_source municipalities2lindas.tests.test_mapper municipalities2lindas.tests.test_descriptions municipalities2lindas.tests.test_serializer municipalities2lindas.tests.test_lindas municipalities2lindas.tests.test_diff municipalities2lindas.tests.test_checks municipalities2lindas.tests.test_schedule municipalities2lindas.tests.test_geometry municipalities2lindas.tests.test_geometry_build
 ```
 
 ## GitHub Actions
@@ -94,7 +94,7 @@ Each caller passes its own secrets, `GRAPHDB_USER_MUNICIPALITIES_<ENV>` and `GRA
 
 The reusable workflow sets `ECH0071_VERSION` to `1.2.0` for all jobs (the BFS zip no longer ships a `1.1` folder); the `config.py` default is `1.2.0` too. The build job passes `GEOMETRY_YEAR_AUTODETECT`, `CANTON_GEOMETRY_YEAR` and `MUNICIPALITY_GEOMETRY_YEAR` from repo variables (shared by all environments); unset variables keep the `config.py` defaults.
 
-**Step 1 rollout.** TEST, INT and PROD publish (`PUBLISH_ENABLED: true`); `DRY_RUN` on a manual run still builds and diffs only. The legacy GitLab pipeline must no longer write `fso/register` on PROD. Step 2 (eCH-0071 v1.2.0, see docs/agent/municipalities2lindas-ech0071-v1.2.0.md), which must ship before the BFS 2027-01-01 release.
+**Step 1 rollout.** TEST, INT and PROD publish (`PUBLISH_ENABLED: true`); `DRY_RUN` on a manual run still builds and diffs only. The legacy GitLab pipeline must no longer write `fso/register` on PROD. Step 2, the switch to eCH-0071 v1.2.0, is done (see docs/agent/municipalities2lindas-ech0071-v1.2.0.md).
 
 ## Operations
 

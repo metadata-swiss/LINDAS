@@ -1,3 +1,4 @@
+import logging
 import unittest
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from municipalities2lindas.src.mapper import (
     Nomenclature,
     MUTATION_REASON,
     build_graph,
+    description_triples,
     event_triples,
     identity_triples,
     inferred_triples,
@@ -34,6 +36,9 @@ from municipalities2lindas.src.source import PRE_1960_MUNICIPALITY_ID, parse_nom
 FIXTURE = Path(__file__).parent / "fixtures" / "ech0071_v1_1_sample.xml"
 LD = "https://ld.admin.ch/"
 AGVCH = "https://register.ld.admin.ch/agvch/"
+
+# the synthetic fixture has events no description rule fits
+logging.getLogger("municipalities2lindas.src.mapper").setLevel(logging.ERROR)
 
 
 def t(s, p, o):
@@ -364,10 +369,16 @@ class IdentityEdgeCasesTest(unittest.TestCase):
             got = self.identity(rec, mid="770016136")
         self.assertEqual(got, set())
         self.assertTrue(any("770016136" in line for line in logs.output))
+        self.assertTrue(logs.records[0].getMessage().startswith("::warning::"))
 
     def test_pre_1960_version_with_identity_logs_nothing(self):
         with self.assertNoLogs("municipalities2lindas.src.mapper", "WARNING"):
             self.identity(self.pre_1960("23"), mid="770016136")
+
+    def test_current_pre_1960_identity_logs_nothing(self):
+        rec = self.muni("16136", municipalityId="770016136", bfsMunicipalityId=PRE_1960_MUNICIPALITY_ID)
+        with self.assertNoLogs("municipalities2lindas.src.mapper", "WARNING"):
+            self.identity(rec, mid="770016136")
 
     def test_real_id_abolished_without_mode_29_gives_no_identity(self):
         rec = self.muni(
@@ -433,6 +444,17 @@ class EventTriplesTest(unittest.TestCase):
     def test_no_reason_without_event(self):
         # legacy-parity: B6 - admission mode 25 mints no event, so no reason either
         self.assertEqual(self.about(LD + "municipality/changeevent/2004"), set())
+
+    def test_every_reason_is_labelled_in_four_languages(self):
+        triples = mutation_reason_vocab_triples()
+        concepts = {s for s, p, o in triples if o == SKOS.Concept}
+        self.assertTrue(concepts)
+        for concept in concepts:
+            with self.subTest(concept=str(concept)):
+                languages = [
+                    o.language for s, p, o in triples if s == concept and p == SKOS.prefLabel
+                ]
+                self.assertCountEqual(languages, ["de", "fr", "it", "en"])
 
     def test_reasons_resolve_in_scheme(self):
         concepts = {s for s, p, o in mutation_reason_vocab_triples() if o == SKOS.Concept}
@@ -528,6 +550,53 @@ class EventTriplesTest(unittest.TestCase):
         self.assertEqual(event_triples(self.nom([rec])), set())
 
 
+class DescriptionTriplesTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        config = make_test_config()
+        cls.nom = parse_nomenclature(FIXTURE.read_bytes(), config.expected_namespace)
+        cls.triples = description_triples(cls.nom)
+
+    def objects(self, s, p):
+        return {o for (s2, p2, o) in self.triples if s2 == URIRef(s) and p2 == p}
+
+    def test_event_links_to_description(self):
+        e = LD + "municipality/changeevent/2002"
+        d = URIRef(e + "/description")
+        self.assertEqual(self.objects(e, CH.changeEventDescription), {d})
+        self.assertEqual({n.language for n in self.objects(str(d), SCHEMA.name)}, {"de", "fr", "it", "en"})
+        self.assertEqual(self.objects(str(d), SCHEMA.identifier), {lit_int("2002")})
+
+    def test_initial_recording_sorts_as_1000(self):
+        d = LD + "municipality/changeevent/1000_11001/description"
+        self.assertEqual(self.objects(d, SCHEMA.identifier), {lit_int("1000")})
+
+    def test_district_events_are_described(self):
+        e = LD + "district/changeevent/1000_10100"
+        self.assertEqual(
+            self.objects(e, CH.changeEventDescription), {URIRef(e + "/description")}
+        )
+
+    def test_only_existing_events_are_described(self):
+        events = {s for s, p, o in event_triples(self.nom) if o == VL.ChangeEvent}
+        described = {s for s, p, o in self.triples if p == CH.changeEventDescription}
+        self.assertLessEqual(described, events)
+
+    def test_event_without_rule_is_reported(self):
+        record = {
+            "historyMunicipalityId": "5",
+            "municipalityLongName": "X",
+            "municipalityAbolitionNumber": "9",
+            "municipalityAbolitionMode": "30",
+            "municipalityAbolitionDate": "2000-01-01",
+        }
+        nom = Nomenclature("2026-01-01", [], [], [record])
+        with self.assertLogs("municipalities2lindas.src.mapper", "WARNING") as logs:
+            self.assertEqual(description_triples(nom), set())
+        self.assertIn("::warning::", logs.output[0])
+        self.assertIn("municipality/changeevent/9", logs.output[0])
+
+
 class InferenceAndGraphTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -576,6 +645,7 @@ class InferenceAndGraphTest(unittest.TestCase):
             | identity_triples(self.nom, self.config)
             | event_triples(self.nom)
             | mutation_reason_vocab_triples()
+            | description_triples(self.nom)
         )
         new = inferred_triples(base)
         self.assertTrue(new)
@@ -592,12 +662,16 @@ class InferenceAndGraphTest(unittest.TestCase):
             expected = set(g)
         finally:
             rdflib.NORMALIZE_LITERALS = old
-        # the golden file is the legacy output; strip what #1131 adds on top
-        graph = {x for x in self.graph if x[1] != MUTATION_REASON} - mutation_reason_vocab_triples()
+        # the golden file is the legacy output; strip what #1131 and #1147 add on top
+        graph = (
+            {x for x in self.graph if x[1] != MUTATION_REASON}
+            - mutation_reason_vocab_triples()
+            - description_triples(self.nom)
+        )
         if graph != expected:
             diff = sorted(
                 [("only-code",) + x for x in graph - expected]
-                + [("only-golden",) + x for x in expected - self.graph],
+                + [("only-golden",) + x for x in expected - graph],
                 key=str,
             )
             print("\n".join(" ".join(str(p) for p in d) for d in diff))

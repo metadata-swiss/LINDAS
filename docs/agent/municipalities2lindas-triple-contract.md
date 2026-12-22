@@ -306,6 +306,21 @@ Deliberately not in the legacy pipeline; the golden file stays legacy-only and
 - `shapes/versions.ttl` allows the property on the closed shape of
   `district/changeevent/157`.
 
+### Change event descriptions (#1147)
+
+- `E schema.ld.admin.ch/changeEventDescription <E/description>` for every change
+  event `E` (municipality and district) that a text rule fits.
+- `<E/description> schema:name` in de, fr, it and en, and `schema:identifier`
+  with the event number (1000 for initial recordings; Visualize sorts by it).
+- The text depends on the abolition and admission modes of all versions sharing
+  the event number, and on how many there are on each side. The rules are in
+  `municipalities2lindas/src/descriptions.py`. An event no rule fits gets no
+  description and a `::warning::` in the build.
+- District names are the long names as published by BFS.
+- `shapes/versions.ttl` allows the link on `district/changeevent/157`.
+- The BFH prototype on INT (graph `fch/muni_changes`) uses the same IRIs with
+  older wording; while both exist, a union query returns both.
+
 ## B. Legacy quirks kept for parity
 
 Each quirk is a legacy bug reproduced on purpose so output stays triple-identical.
